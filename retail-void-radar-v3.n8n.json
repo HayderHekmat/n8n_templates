@@ -1,0 +1,664 @@
+{
+  "name": "Alien-Space: City-Wide Retail-Void & Anchor-Ratio Radar v3 (Maps + Website + CRM)",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## City-Wide Retail-Void & Anchor-Ratio Radar \u2014 v3 (Maps + Website + CRM)\n\n### How it works\n1. **Intake:** Target + Anchor categories, city, max places, min void score, max websites to enrich.\n2. **Dual grid crawl:** Turbo Google Map Scraper (`gridSearch: true`).\n3. **Spatial scoring (v2):** placeId dedup, zip/1.6km-grid zones, Supply-to-Anchor ratio, Haversine nearest competitor, Void Score.\n4. **Enrichment (v3, qualifying zones only):** Scrapling Website Lead Extractor crawls competitor sites (emails, booking/chat/WhatsApp/form signals, lead score); CRM Lead Enrichment validates & scores found emails.\n5. **Recompute:** enriched digital gap replaces the Maps-only guess; Void Score v3 = dual gap 40 + weakness 20 + demand 20 + isolation 10 + digital 10 (single-mode: density 35 + rating 25 + digital 40).\n6. **Delivery:** Markdown briefing + `retail-void-report-v3.csv`.\n\n### Setup\n- Install `@apify/n8n-nodes-apify` if missing; connect Apify API credential on **all three** Apify nodes.\n- Test with Manual Test Trigger (Austin defaults), then activate the Form.",
+        "height": 540,
+        "width": 460
+      },
+      "id": "a1b2c3d4-0001-4000-8000-000000000001",
+      "name": "Overview Sticky Note",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -560,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## 1. Intake & Configuration\nSubmit target niche, demand anchor, and city via Form Trigger, or use Manual Test Trigger defaults in **Normalize Run Config**.",
+        "height": 420,
+        "width": 440,
+        "color": 7
+      },
+      "id": "a1b2c3d4-0001-4000-8000-000000000011",
+      "name": "Section 1 Note",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -70,
+        30
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## 2. Dual-Category City Grid Crawl\n**Build Dual Query Runs** emits 2 items (target + anchor); the single Apify node runs once per item with `gridSearch: true`, `enrichWebsites: false`.",
+        "height": 420,
+        "width": 460,
+        "color": 5
+      },
+      "id": "a1b2c3d4-0001-4000-8000-000000000012",
+      "name": "Section 2 Note",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        400,
+        30
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## 3. Spatial Void Scoring & Report Export\nZip/grid Void Scores (0-100), gate at minVoidScore, Markdown + CSV out. Feed CSV node into Google Sheets/Slack later if needed.",
+        "height": 420,
+        "width": 760,
+        "color": 4
+      },
+      "id": "a1b2c3d4-0001-4000-8000-000000000013",
+      "name": "Section 3 Note",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        890,
+        30
+      ]
+    },
+    {
+      "parameters": {
+        "formTitle": "City-Wide Retail-Void Radar",
+        "formDescription": "Find underserved zip codes where demand anchors thrive but your target category is missing or weak.",
+        "formFields": {
+          "values": [
+            {
+              "fieldLabel": "Target Business Category",
+              "placeholder": "e.g., pediatric dentist",
+              "requiredField": true
+            },
+            {
+              "fieldLabel": "Demand Anchor Category",
+              "placeholder": "e.g., pilates studio",
+              "requiredField": true
+            },
+            {
+              "fieldLabel": "Location (City, State, Country)",
+              "placeholder": "e.g., Austin, TX, USA",
+              "requiredField": true
+            },
+            {
+              "fieldLabel": "Max Places Per Category",
+              "fieldType": "number",
+              "placeholder": "500"
+            },
+            {
+              "fieldLabel": "Minimum Void Score Alert",
+              "fieldType": "number",
+              "placeholder": "60"
+            },
+            {
+              "fieldLabel": "Max Competitor Websites to Enrich",
+              "fieldType": "number",
+              "placeholder": "30"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "a1b2c3d4-0002-4000-8000-000000000002",
+      "name": "Retail Void Intake Form",
+      "type": "n8n-nodes-base.formTrigger",
+      "typeVersion": 2.2,
+      "position": [
+        -40,
+        120
+      ],
+      "webhookId": "retail-void-radar-intake"
+    },
+    {
+      "parameters": {},
+      "id": "a1b2c3d4-0003-4000-8000-000000000003",
+      "name": "Manual Test Trigger",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        -40,
+        320
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "cfg-1",
+              "name": "targetCategory",
+              "value": "={{ $json['Target Business Category'] || 'pediatric dentist' }}",
+              "type": "string"
+            },
+            {
+              "id": "cfg-2",
+              "name": "anchorCategory",
+              "value": "={{ $json['Demand Anchor Category'] || 'pilates studio' }}",
+              "type": "string"
+            },
+            {
+              "id": "cfg-3",
+              "name": "locationQuery",
+              "value": "={{ $json['Location (City, State, Country)'] || 'Austin, TX, USA' }}",
+              "type": "string"
+            },
+            {
+              "id": "cfg-4",
+              "name": "maxPlacesPerSearch",
+              "value": "={{ Number($json['Max Places Per Category']) || 100 }}",
+              "type": "number"
+            },
+            {
+              "id": "cfg-5",
+              "name": "minVoidScore",
+              "value": "={{ Number($json['Minimum Void Score Alert']) || 60 }}",
+              "type": "number"
+            },
+            {
+              "id": "cfg-6",
+              "name": "maxEnrichWebsites",
+              "value": "={{ Number($json['Max Competitor Websites to Enrich']) || 30 }}",
+              "type": "number"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "a1b2c3d4-0004-4000-8000-000000000004",
+      "name": "Normalize Run Config",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        220,
+        220
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const cfg = $input.first().json;\nreturn [\n  { json: { role: 'target', query: cfg.targetCategory, searchLocation: cfg.locationQuery, maxPlaces: Number(cfg.maxPlacesPerSearch) || 100 } },\n  { json: { role: 'anchor', query: cfg.anchorCategory, searchLocation: cfg.locationQuery, maxPlaces: Number(cfg.maxPlacesPerSearch) || 100 } }\n];"
+      },
+      "id": "a1b2c3d4-0004-4000-8000-00000000004b",
+      "name": "Build Dual Query Runs",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        440,
+        220
+      ]
+    },
+    {
+      "parameters": {
+        "resource": "Actors",
+        "operation": "Run actor and get dataset",
+        "actorId": {
+          "__rl": true,
+          "value": "solutionssmart/turbo-google-map-scraper",
+          "mode": "id"
+        },
+        "customBody": "=\n{\n  \"mode\": \"search\",\n  \"query\": \"{{ $json.query }}\",\n  \"searchLocation\": \"{{ $json.searchLocation }}\",\n  \"maxPlaces\": {{ $json.maxPlaces }},\n  \"maxConcurrency\": 3,\n  \"outputMode\": \"placesOnly\",\n  \"maxReviews\": 0,\n  \"enrichWebsites\": false,\n  \"skipClosedPlaces\": true,\n  \"noWebsiteOnly\": false,\n  \"mobilePhoneOnly\": false,\n  \"mustHavePhone\": false,\n  \"proxyConfiguration\": {\n    \"useApifyProxy\": true\n  },\n  \"gridSearch\": true\n}"
+      },
+      "id": "a1b2c3d4-0005-4000-8000-000000000005",
+      "name": "Run Apify Turbo Google Map Scraper",
+      "type": "@apify/n8n-nodes-apify.apify",
+      "typeVersion": 1,
+      "position": [
+        680,
+        220
+      ],
+      "credentials": {
+        "apifyApi": {
+          "id": "",
+          "name": "Apify account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const config = $('Normalize Run Config').first().json;\nconst targetTerm = String(config.targetCategory || '').toLowerCase().trim();\nconst anchorTerm = String(config.anchorCategory || '').toLowerCase().trim();\nconst minVoidScore = Number(config.minVoidScore || 60);\nconst rawItems = $input.all().map(i => i.json);\n\nconst toTokens = (str) => str.split(/[^a-z0-9]+/).filter(t => t.length > 2);\nconst targetTokens = toTokens(targetTerm);\nconst anchorTokens = toTokens(anchorTerm);\nconst scoreMatch = (text, fullTerm, tokens) => {\n  if (!text || !fullTerm) return 0;\n  const low = text.toLowerCase();\n  if (low.includes(fullTerm)) return 10;\n  return tokens.reduce((acc, tok) => acc + (low.includes(tok) ? 2 : 0), 0);\n};\n\nconst parseAddress = (addr = '') => {\n  const str = String(addr);\n  const euMatch = str.match(/\\b(\\d{4,5})\\s+([A-Za-z\\u00C0-\\u00FF][A-Za-z\\u00C0-\\u00FF\\s-]{1,30})/);\n  if (euMatch) return { postalCode: euMatch[1], city: euMatch[2].trim().split(',')[0] };\n  const usMatch = str.match(/,\\s*([^,]+),\\s*[A-Z]{2}\\s+(\\d{5})(?:-\\d{4})?/);\n  if (usMatch) return { postalCode: usMatch[2], city: usMatch[1].trim() };\n  const ukMatch = str.match(/\\b([A-Z]{1,2}\\d[A-Z\\d]?\\s*\\d[A-Z]{2})\\b/i);\n  if (ukMatch) return { postalCode: ukMatch[1].toUpperCase(), city: '' };\n  const anyZip = str.match(/\\b(\\d{5})\\b/);\n  return { postalCode: anyZip ? anyZip[1] : '', city: '' };\n};\n\nconst haversineKm = (lat1, lon1, lat2, lon2) => {\n  const R = 6371;\n  const dLat = (lat2 - lat1) * Math.PI / 180;\n  const dLon = (lon2 - lon1) * Math.PI / 180;\n  const a = Math.sin(dLat / 2) ** 2 + Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) * Math.sin(dLon / 2) ** 2;\n  return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));\n};\n\nconst seen = new Set();\nconst places = [];\nfor (const p of rawItems) {\n  if (p.recordType && p.recordType !== 'place') continue;\n  if (p.permanentlyClosed === true) continue;\n  const key = p.placeId || p.place_id || ((p.name || p.title || '') + '::' + (p.address || ''));\n  if (!key || seen.has(key)) continue;\n  seen.add(key);\n  const lat = Number(p.coordinates?.lat ?? p.location?.lat ?? p.lat ?? p.latitude);\n  const lng = Number(p.coordinates?.lng ?? p.location?.lng ?? p.lng ?? p.longitude);\n  const parsed = parseAddress(p.address);\n  const zip = String(p.postalCode || parsed.postalCode || '').trim();\n  const city = String(p.city || parsed.city || '').trim();\n  const state = String(p.state || '').trim();\n  const tileKey = (Number.isFinite(lat) && Number.isFinite(lng))\n    ? 'GRID_' + (Math.round(lat / 0.015) * 0.015).toFixed(3) + '_' + (Math.round(lng / 0.015) * 0.015).toFixed(3)\n    : 'UNKNOWN';\n  const categoryBlob = [p.query, p.searchString, p.category, ...(Array.isArray(p.categories) ? p.categories : []), p.name || p.title].filter(Boolean).join(' ');\n  const tScore = scoreMatch(categoryBlob, targetTerm, targetTokens);\n  const aScore = scoreMatch(categoryBlob, anchorTerm, anchorTokens);\n  let role = 'unmatched';\n  if (tScore > 0 || aScore > 0) role = tScore >= aScore ? 'target' : 'anchor';\n  places.push({\n    role, query: p.query || p.searchString || '', zone: zip || tileKey, city, state,\n    name: p.name || p.title || 'Unnamed',\n    rating: Number(p.rating ?? p.totalScore ?? 0) || 0,\n    reviewsCount: Number(p.reviewCount ?? p.review_count ?? p.reviewsCount ?? 0) || 0,\n    hasWebsite: Boolean(p.hasWebsite ?? p.website), hasPhone: Boolean(p.phone),\n    website: p.website || '',\n    lat: Number.isFinite(lat) ? lat : null, lng: Number.isFinite(lng) ? lng : null\n  });\n}\n\nconst hasAnchors = places.some(p => p.role === 'anchor');\nconst hasTargets = places.some(p => p.role === 'target');\nconst isDualMode = hasAnchors && hasTargets;\nconst activePlaces = isDualMode ? places.filter(p => p.role === 'target' || p.role === 'anchor') : places.map(p => ({ ...p, role: 'target' }));\nconst allTargets = activePlaces.filter(p => p.role === 'target' && p.lat !== null && p.lng !== null);\n\nconst zones = new Map();\nfor (const p of activePlaces) {\n  if (!zones.has(p.zone)) zones.set(p.zone, { zone: p.zone, city: p.city, state: p.state, targets: [], anchors: [], lats: [], lngs: [] });\n  const z = zones.get(p.zone);\n  if (!z.city && p.city) z.city = p.city;\n  if (!z.state && p.state) z.state = p.state;\n  if (p.lat !== null && p.lng !== null) { z.lats.push(p.lat); z.lngs.push(p.lng); }\n  if (p.role === 'target') z.targets.push(p); else z.anchors.push(p);\n}\n\nconst detectedQueries = [...new Set(activePlaces.map(p => p.query).filter(Boolean))];\nconst results = [];\nfor (const z of zones.values()) {\n  const anchorCount = z.anchors.length;\n  const targetCount = z.targets.length;\n  if (isDualMode && anchorCount === 0) continue;\n  const centroidLat = z.lats.length ? z.lats.reduce((a, b) => a + b, 0) / z.lats.length : null;\n  const centroidLng = z.lngs.length ? z.lngs.reduce((a, b) => a + b, 0) / z.lngs.length : null;\n  const ratedTargets = z.targets.filter(t => t.rating > 0);\n  const avgCompetitorRating = ratedTargets.length ? Number((ratedTargets.reduce((s, t) => s + t.rating, 0) / ratedTargets.length).toFixed(2)) : null;\n  const totalCompetitorReviews = z.targets.reduce((s, t) => s + t.reviewsCount, 0);\n  const missingDigitalCount = z.targets.filter(t => !t.hasWebsite || !t.hasPhone).length;\n  const digitalGapPct = targetCount > 0 ? Math.round((missingDigitalCount / targetCount) * 100) : 0;\n  const supplyToAnchorRatio = isDualMode ? Number((targetCount / anchorCount).toFixed(2)) : null;\n  let nearestCompetitorKm = null;\n  if (centroidLat !== null && allTargets.length > 0) {\n    let minDist = Infinity;\n    for (const t of allTargets) {\n      const d = haversineKm(centroidLat, centroidLng, t.lat, t.lng);\n      if (d < minDist) minDist = d;\n    }\n    nearestCompetitorKm = Number(minDist.toFixed(2));\n  }\n  let voidScore = 0;\n  if (isDualMode) {\n    const gapPts = Math.max(0, Math.min(45, 45 * (1 - supplyToAnchorRatio / 1.5)));\n    const weaknessPts = targetCount === 0 ? 25 : Math.max(0, Math.min(25, ((4.6 - (avgCompetitorRating ?? 4.6)) / 1.2) * 25));\n    const demandPts = Math.min(20, (anchorCount / 8) * 20);\n    const isolationPts = nearestCompetitorKm === null ? 5 : Math.min(10, (nearestCompetitorKm / 5) * 10);\n    voidScore = Math.round(gapPts + weaknessPts + demandPts + isolationPts);\n  } else {\n    const lowDensityPts = Math.max(0, Math.min(40, 40 * (1 - Math.min(targetCount, 10) / 10)));\n    const ratingGapPts = Math.max(0, Math.min(30, ((4.9 - (avgCompetitorRating ?? 4.5)) / 1.4) * 30));\n    const digitalGapPts = Math.round((digitalGapPct / 100) * 30);\n    voidScore = Math.round(lowDensityPts + ratingGapPts + digitalGapPts);\n  }\n  const qualifiesForAlert = isDualMode ? (voidScore >= minVoidScore && anchorCount >= 2) : (voidScore >= minVoidScore && targetCount >= 1);\n  results.push({\n    json: {\n      analysisMode: isDualMode ? 'dual_category_retail_void' : 'single_category_fallback',\n      note: isDualMode ? 'Dual-category retail-void scoring active.' : ('Single query detected (' + (detectedQueries.join(', ') || 'unknown') + '). Pass both targetCategory and anchorCategory to unlock Dual-Category mode.'),\n      locationQuery: config.locationQuery,\n      targetCategory: isDualMode ? config.targetCategory : (detectedQueries[0] || config.targetCategory),\n      anchorCategory: isDualMode ? config.anchorCategory : 'N/A (single-query run)',\n      zone: z.zone, city: z.city, state: z.state, voidScore, minVoidScore, qualifiesForAlert,\n      anchorCount, targetCount, supplyToAnchorRatio, avgCompetitorRating, totalCompetitorReviews,\n      digitalGapPct, nearestCompetitorKm,\n      centroidLat: centroidLat ? Number(centroidLat.toFixed(5)) : null,\n      centroidLng: centroidLng ? Number(centroidLng.toFixed(5)) : null,\n      sampleAnchors: z.anchors.slice(0, 3).map(a => a.name).join('; '),\n      competitors: z.targets.map(t => ({ name: t.name, website: t.website || '', rating: t.rating, hasPhone: t.hasPhone })),\n      sampleCompetitors: z.targets.slice(0, 3).map(t => t.name + ' (' + (t.rating || 'N/A') + ' stars)').join('; ')\n    }\n  });\n}\nresults.sort((a, b) => b.json.voidScore - a.json.voidScore);\nreturn results;"
+      },
+      "id": "a1b2c3d4-0006-4000-8000-000000000006",
+      "name": "Spatial Retail-Void & Anchor-Ratio Engine",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        940,
+        220
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "cond-qualifies",
+              "leftValue": "={{ $json.qualifiesForAlert }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "a1b2c3d4-0007-4000-8000-000000000007",
+      "name": "High-Void Opportunity Gate",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1200,
+        220
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const rows = $input.all().map(i => i.json);\nconst qualifying = rows.filter(function(r) { return (r.voidScoreV3 !== undefined ? r.voidScoreV3 : r.voidScore) >= (r.minVoidScore || 60); });\nif (qualifying.length === 0) {\n  return [{ json: { markdownReport: 'No zones exceeded the minimum Void Score (v3) threshold.', qualifyingZones: 0 } }];\n}\nconst meta = qualifying[0];\nconst isDual = meta.analysisMode === 'dual_category_retail_void';\nconst lines = [\n  '# Retail-Void Radar v3: ' + meta.targetCategory + (isDual ? ' vs. ' + meta.anchorCategory : ''),\n  '**Mode:** ' + meta.analysisMode + ' | **Market:** ' + meta.locationQuery + ' | **Qualifying Zones:** ' + qualifying.length + ' (v3 Score >= ' + meta.minVoidScore + ')',\n  meta.note ? '> ' + meta.note : '',\n  '',\n  '| Rank | Zone / Zip | Void v3 | Void v2 | Anchors | Competitors | Ratio | Avg Lead Score | Automation % | Digital Gap % (enriched) | Avg CRM Score | Sample Places |',\n  '| :-: | :--- | :-: | :-: | :-: | :-: | :-: | :-: | :-: | :-: | :-: | :--- |'\n];\nqualifying.slice(0, 15).forEach(function(r, idx) {\n  const samples = r.sampleAnchors || r.sampleCompetitors || '-';\n  lines.push('| ' + (idx + 1) + ' | ' + r.zone + (r.city ? ' (' + r.city + ')' : '') + ' | **' + r.voidScoreV3 + '** | ' + r.voidScore + ' | ' + r.anchorCount + ' | ' + r.targetCount + ' | ' + (r.supplyToAnchorRatio !== null && r.supplyToAnchorRatio !== undefined ? r.supplyToAnchorRatio : 'N/A') + ' | ' + (r.avgLeadScore !== null && r.avgLeadScore !== undefined ? r.avgLeadScore : 'N/A') + ' | ' + (r.automationCoveragePct || 0) + '% | ' + (r.enrichedDigitalGapPct || 0) + '% | ' + (r.avgCrmScore !== null && r.avgCrmScore !== undefined ? r.avgCrmScore : 'N/A') + ' | ' + samples + ' |');\n});\nreturn [{\n  json: {\n    analysisMode: meta.analysisMode,\n    locationQuery: meta.locationQuery,\n    targetCategory: meta.targetCategory,\n    anchorCategory: meta.anchorCategory,\n    qualifyingZones: qualifying.length,\n    topZone: qualifying[0].zone,\n    topVoidScoreV3: qualifying[0].voidScoreV3,\n    markdownReport: lines.join('\\n')\n  }\n}];"
+      },
+      "id": "a1b2c3d4-0008-4000-8000-000000000008",
+      "name": "Build Executive Markdown Report",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2660,
+        120
+      ]
+    },
+    {
+      "parameters": {
+        "options": {
+          "fileName": "retail-void-report-v3.csv"
+        }
+      },
+      "id": "a1b2c3d4-0009-4000-8000-000000000009",
+      "name": "Export Void Report CSV",
+      "type": "n8n-nodes-base.convertToFile",
+      "typeVersion": 1.1,
+      "position": [
+        2660,
+        320
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const cfg = $('Normalize Run Config').first().json;\nconst maxEnrich = Number(cfg.maxEnrichWebsites) || 30;\nconst zones = $('Spatial Retail-Void & Anchor-Ratio Engine').all().map(i => i.json).filter(z => z.qualifiesForAlert);\n\nfunction domainOf(url) {\n  if (!url) return '';\n  let u = String(url).trim().toLowerCase();\n  u = u.replace(/^https?:\\/\\//, '').replace(/^www\\./, '');\n  return u.split('/')[0].split('?')[0];\n}\n\nconst byDomain = new Map();\nfor (const zone of zones) {\n  const comps = Array.isArray(zone.competitors) ? zone.competitors : [];\n  for (const c of comps) {\n    if (!c.website) continue;\n    const d = domainOf(c.website);\n    if (!d || byDomain.has(d)) continue;\n    let url = String(c.website).trim();\n    if (!/^https?:\\/\\//i.test(url)) url = 'https://' + url;\n    byDomain.set(d, { url: url, company: c.name || d });\n  }\n}\n\nconst capped = Array.from(byDomain.entries()).slice(0, maxEnrich);\nconst startUrls = capped.map(function(entry) { return { url: entry[1].url }; });\nconst domainCompanies = {};\nfor (const entry of capped) domainCompanies[entry[0]] = entry[1].company;\n\nconst actorInput = {\n  startUrls: startUrls,\n  maxPagesPerDomain: 8,\n  maxConcurrency: 5,\n  extractEmails: true,\n  extractPhones: true,\n  extractSocialLinks: true,\n  extractContactPages: true,\n  extractAutomationSignals: true,\n  extractMedia: false,\n  crawlSameDomainOnly: true,\n  requestTimeoutSecs: 20,\n  proxyConfiguration: { useApifyProxy: false }\n};\n\nreturn [{\n  json: {\n    enrichedDomainCount: startUrls.length,\n    zonesConsidered: zones.length,\n    startUrls: startUrls,\n    domainCompanies: domainCompanies,\n    actorInputJson: JSON.stringify(actorInput)\n  }\n}];"
+      },
+      "id": "b2c3d4e5-0001-4000-8000-000000000001",
+      "name": "Build Enrichment Pool",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1400,
+        220
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "b2c3d4e5-0001-4000-8000-000000000002-cond",
+              "leftValue": "={{ $json.enrichedDomainCount }}",
+              "rightValue": 0,
+              "operator": {
+                "type": "number",
+                "operation": "gt"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "b2c3d4e5-0001-4000-8000-000000000002",
+      "name": "Has Websites to Enrich?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1580,
+        220
+      ]
+    },
+    {
+      "parameters": {
+        "resource": "Actors",
+        "operation": "Run actor and get dataset",
+        "actorId": {
+          "__rl": true,
+          "value": "solutionssmart/scrapling-website-lead-extractor",
+          "mode": "id"
+        },
+        "customBody": "={{ $json.actorInputJson }}"
+      },
+      "id": "b2c3d4e5-0001-4000-8000-000000000003",
+      "name": "Run Apify Website Lead Extractor",
+      "type": "@apify/n8n-nodes-apify.apify",
+      "typeVersion": 1,
+      "position": [
+        1760,
+        180
+      ],
+      "credentials": {
+        "apifyApi": {
+          "id": "",
+          "name": "Apify account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const raw = $input.all().map(i => i.json);\nlet companies = {};\ntry { companies = $('Build Enrichment Pool').first().json.domainCompanies || {}; } catch (e) {}\n\nfunction domainOf(v) {\n  if (!v) return '';\n  let u = String(v).trim().toLowerCase();\n  u = u.replace(/^https?:\\/\\//, '').replace(/^www\\./, '');\n  return u.split('/')[0].split('?')[0];\n}\nfunction asArray(v) {\n  if (Array.isArray(v)) return v;\n  if (v) return [v];\n  return [];\n}\nfunction pickFlag(r, names, tokens) {\n  const auto = r.automationSignals || r.automation || r.signals || {};\n  for (const n of names) {\n    if (typeof r[n] === 'boolean') return r[n];\n    if (auto && typeof auto[n] === 'boolean') return auto[n];\n  }\n  const blob = JSON.stringify(r).toLowerCase();\n  return tokens.some(function(t) { return blob.includes(t); });\n}\nfunction num(v) {\n  const n = Number(v);\n  return Number.isFinite(n) ? n : null;\n}\n\nconst scraplingResults = [];\nfor (const r of raw) {\n  if (!r || typeof r !== 'object') continue;\n  const emails = asArray(r.emails || r.email || r.publicEmails).map(String);\n  const phones = asArray(r.phones || r.phone || r.primaryPhone).map(String);\n  const socials = asArray(r.socialLinks || r.socials || r.socialUrls).map(String);\n  scraplingResults.push({\n    domain: domainOf(r.domain || r.url || r.startUrl || r.website || r.inputUrl || ''),\n    leadScore: num(r.leadScore !== undefined ? r.leadScore : r.score),\n    confidence: num(r.confidence !== undefined ? r.confidence : r.extractionConfidence),\n    emails: emails,\n    phones: phones,\n    socialLinks: socials,\n    hasBooking: pickFlag(r, ['hasBooking', 'booking', 'hasBookingTool'], ['booking', 'book now', 'book appointment', 'schedule']),\n    hasChat: pickFlag(r, ['hasChat', 'chat', 'hasChatWidget'], ['chat widget', 'live chat', 'messenger', 'intercom', 'crisp']),\n    hasWhatsApp: pickFlag(r, ['hasWhatsApp', 'whatsapp'], ['whatsapp', 'wa.me']),\n    hasContactForm: pickFlag(r, ['hasContactForm', 'contactForm', 'hasForm'], ['contact form', 'contact-form'])\n  });\n}\n\nconst contacts = [];\nconst seenEmail = new Set();\nfor (const r of scraplingResults) {\n  for (const email of r.emails) {\n    const e = String(email).trim().toLowerCase();\n    if (!e.includes('@') || seenEmail.has(e)) continue;\n    seenEmail.add(e);\n    contacts.push({\n      email: e,\n      company: companies[r.domain] || r.domain || '',\n      phone: r.phones[0] || ''\n    });\n  }\n}\n\nconst actorInput = {\n  contactsSource: 'json',\n  contactsJson: contacts,\n  emailField: 'email',\n  companyField: 'company',\n  maxContacts: contacts.length > 0 ? contacts.length : 1,\n  dedupeKeys: ['email', 'domain'],\n  enrichment: { enableWebsiteFallback: true, enableClearbit: false, clearbitApiKey: '', enableHunter: false, hunterApiKey: '' },\n  scoring: { enabled: true, emailValid: 0.25, hasWebsite: 0.2, hasPhone: 0.15, hasSocial: 0.15, companySignals: 0.25 }\n};\n\nreturn [{\n  json: {\n    hasContacts: contacts.length > 0,\n    contactsCount: contacts.length,\n    scraplingResults: scraplingResults,\n    actorInputJsonCrm: JSON.stringify(actorInput)\n  }\n}];"
+      },
+      "id": "b2c3d4e5-0001-4000-8000-000000000004",
+      "name": "Build CRM Contacts",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1940,
+        180
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "b2c3d4e5-0001-4000-8000-000000000005-cond",
+              "leftValue": "={{ $json.hasContacts }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "b2c3d4e5-0001-4000-8000-000000000005",
+      "name": "Has CRM Contacts?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        2120,
+        180
+      ]
+    },
+    {
+      "parameters": {
+        "resource": "Actors",
+        "operation": "Run actor and get dataset",
+        "actorId": {
+          "__rl": true,
+          "value": "solutionssmart/crm-data-enrichment-agent",
+          "mode": "id"
+        },
+        "customBody": "={{ $json.actorInputJsonCrm }}"
+      },
+      "id": "b2c3d4e5-0001-4000-8000-000000000006",
+      "name": "Run Apify CRM Enrichment",
+      "type": "@apify/n8n-nodes-apify.apify",
+      "typeVersion": 1,
+      "position": [
+        2300,
+        140
+      ],
+      "credentials": {
+        "apifyApi": {
+          "id": "",
+          "name": "Apify account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const zones = $('Spatial Retail-Void & Anchor-Ratio Engine').all().map(i => i.json).filter(z => z.qualifiesForAlert);\nconst inputs = $input.all().map(i => i.json).filter(x => x && typeof x === 'object');\n\nfunction domainOf(v) {\n  if (!v) return '';\n  let u = String(v).trim().toLowerCase();\n  u = u.replace(/^https?:\\/\\//, '').replace(/^www\\./, '');\n  return u.split('/')[0].split('?')[0];\n}\nfunction asArray(v) {\n  if (Array.isArray(v)) return v;\n  if (v) return [v];\n  return [];\n}\nfunction num(v) {\n  const n = Number(v);\n  return Number.isFinite(n) ? n : null;\n}\nfunction normalizeResult(r) {\n  if (!r || typeof r !== 'object') return null;\n  const emails = asArray(r.emails || r.email || r.publicEmails).map(String);\n  const auto = r.automationSignals || r.automation || r.signals || {};\n  const bool = function(names, tokens) {\n    for (const n of names) {\n      if (typeof r[n] === 'boolean') return r[n];\n      if (auto && typeof auto[n] === 'boolean') return auto[n];\n    }\n    const blob = JSON.stringify(r).toLowerCase();\n    return tokens.some(function(t) { return blob.includes(t); });\n  };\n  return {\n    domain: domainOf(r.domain || r.url || r.startUrl || r.website || r.inputUrl || ''),\n    leadScore: num(r.leadScore !== undefined ? r.leadScore : r.score),\n    emails: emails,\n    hasBooking: bool(['hasBooking'], ['booking', 'book now', 'book appointment']),\n    hasChat: bool(['hasChat'], ['live chat', 'chat widget']),\n    hasWhatsApp: bool(['hasWhatsApp'], ['whatsapp', 'wa.me']),\n    hasContactForm: bool(['hasContactForm'], ['contact form'])\n  };\n}\n\n// Gather Scrapling results: embedded (CRM skipped), ref node (CRM ran), or raw input items\nlet scraplingResults = [];\nconst embedded = inputs.find(function(x) { return Array.isArray(x.scraplingResults); });\nif (embedded) scraplingResults = embedded.scraplingResults.map(normalizeResult).filter(Boolean);\nif (!scraplingResults.length) {\n  try {\n    const bc = $('Build CRM Contacts').first().json;\n    if (bc && Array.isArray(bc.scraplingResults)) scraplingResults = bc.scraplingResults.map(normalizeResult).filter(Boolean);\n  } catch (e) {}\n}\nif (!scraplingResults.length) {\n  scraplingResults = inputs.map(normalizeResult).filter(function(r) { return r && r.domain && (r.leadScore !== null || r.emails.length); });\n}\nconst crawlMap = new Map();\nfor (const r of scraplingResults) if (r.domain && !crawlMap.has(r.domain)) crawlMap.set(r.domain, r);\n\n// CRM scores keyed by email and by domain\nconst crmByEmail = new Map();\nconst crmByDomain = new Map();\nfor (const x of inputs) {\n  if (!x.email) continue;\n  const score = num(x.score !== undefined ? x.score : (x.qualityScore !== undefined ? x.qualityScore : (x.totalScore !== undefined ? x.totalScore : x.leadScore)));\n  if (score === null) continue;\n  const email = String(x.email).trim().toLowerCase();\n  crmByEmail.set(email, score);\n  const d = domainOf(x.domain || email.split('@')[1] || '');\n  if (d) {\n    if (!crmByDomain.has(d)) crmByDomain.set(d, []);\n    crmByDomain.get(d).push(score);\n  }\n}\n\nfunction clamp(v, lo, hi) { return Math.max(lo, Math.min(hi, v)); }\n\nconst rows = zones.map(function(zone) {\n  const targets = Array.isArray(zone.competitors) ? zone.competitors : [];\n  const withWebsite = targets.filter(function(t) { return !!t.website; });\n  const crawled = withWebsite.filter(function(t) { return crawlMap.has(domainOf(t.website)); });\n  const crawledResults = crawled.map(function(t) { return crawlMap.get(domainOf(t.website)); }).filter(Boolean);\n\n  const scored = crawledResults.filter(function(r) { return r.leadScore !== null; });\n  const avgLeadScore = scored.length ? Number((scored.reduce(function(s, r) { return s + r.leadScore; }, 0) / scored.length).toFixed(1)) : null;\n  const autoCount = crawledResults.filter(function(r) { return r.hasBooking || r.hasChat || r.hasWhatsApp || r.hasContactForm; }).length;\n  const automationCoveragePct = crawledResults.length ? Math.round((autoCount / crawledResults.length) * 100) : 0;\n  const withEmail = crawledResults.filter(function(r) { return r.emails.length > 0; }).length;\n\n  const noWebsiteCount = targets.length - withWebsite.length;\n  const crawledWeak = crawledResults.filter(function(r) {\n    return !(r.hasBooking || r.hasChat || r.hasWhatsApp || r.hasContactForm) && r.emails.length === 0;\n  }).length;\n  const knownBase = noWebsiteCount + crawledResults.length;\n  const enrichedDigitalGapPct = knownBase > 0 ? Math.round(((noWebsiteCount + crawledWeak) / knownBase) * 100) : (zone.digitalGapPct || 0);\n  const enrichmentCoveragePct = withWebsite.length ? Math.round((crawled.length / withWebsite.length) * 100) : 0;\n\n  let voidScoreV3 = zone.voidScore || 0;\n  if (zone.analysisMode === 'dual_category_retail_void') {\n    const ratio = zone.supplyToAnchorRatio !== null && zone.supplyToAnchorRatio !== undefined ? zone.supplyToAnchorRatio : 0;\n    const gapPts = clamp(40 * (1 - ratio / 1.5), 0, 40);\n    const weaknessPts = zone.targetCount === 0 ? 20 : clamp(((4.6 - (zone.avgCompetitorRating !== null && zone.avgCompetitorRating !== undefined ? zone.avgCompetitorRating : 4.6)) / 1.2) * 20, 0, 20);\n    const demandPts = Math.min(20, ((zone.anchorCount || 0) / 8) * 20);\n    const isolationPts = (zone.nearestCompetitorKm === null || zone.nearestCompetitorKm === undefined) ? 5 : Math.min(10, (zone.nearestCompetitorKm / 5) * 10);\n    const digitalPts = (enrichedDigitalGapPct / 100) * 10;\n    voidScoreV3 = Math.round(clamp(gapPts + weaknessPts + demandPts + isolationPts + digitalPts, 0, 100));\n  } else {\n    const lowDensityPts = clamp(35 * (1 - Math.min(zone.targetCount || 0, 10) / 10), 0, 35);\n    const ratingGapPts = clamp(((4.9 - (zone.avgCompetitorRating !== null && zone.avgCompetitorRating !== undefined ? zone.avgCompetitorRating : 4.5)) / 1.4) * 25, 0, 25);\n    const digitalPts = (enrichedDigitalGapPct / 100) * 40;\n    voidScoreV3 = Math.round(clamp(lowDensityPts + ratingGapPts + digitalPts, 0, 100));\n  }\n\n  const zoneEmails = new Set();\n  for (const r of crawledResults) for (const e of r.emails) zoneEmails.add(String(e).trim().toLowerCase());\n  const crmScores = [];\n  for (const e of zoneEmails) if (crmByEmail.has(e)) crmScores.push(crmByEmail.get(e));\n  for (const t of withWebsite) {\n    const d = domainOf(t.website);\n    if (crmByDomain.has(d)) for (const s of crmByDomain.get(d)) crmScores.push(s);\n  }\n  const avgCrmScore = crmScores.length ? Number((crmScores.reduce(function(a, b) { return a + b; }, 0) / crmScores.length).toFixed(1)) : null;\n\n  const enrichmentStatus = scraplingResults.length === 0\n    ? (withWebsite.length ? 'skipped_no_enrichment_input' : 'no_websites_to_enrich')\n    : (crawled.length ? (crawled.length === withWebsite.length ? 'enriched' : 'partial') : 'partial');\n\n  return Object.assign({}, zone, {\n    voidScoreV3: voidScoreV3,\n    enrichedDigitalGapPct: enrichedDigitalGapPct,\n    enrichmentCoveragePct: enrichmentCoveragePct,\n    avgLeadScore: avgLeadScore,\n    automationCoveragePct: automationCoveragePct,\n    competitorsWithEmail: withEmail,\n    avgCrmScore: avgCrmScore,\n    enrichmentStatus: enrichmentStatus\n  });\n});\n\nrows.sort(function(a, b) { return b.voidScoreV3 - a.voidScoreV3; });\nreturn rows.map(function(r) { return { json: r }; });"
+      },
+      "id": "b2c3d4e5-0001-4000-8000-000000000007",
+      "name": "Enrichment Join & Recompute v3",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2480,
+        220
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## 4. Website + CRM Enrichment (v3)\nQualifying zones only: competitor websites are crawled (Scrapling Lead Extractor) for emails / booking / chat / WhatsApp signals and a lead score; found emails are validated & scored (CRM Enrichment). **Enrichment Join & Recompute v3** swaps the crude Maps-only digital-gap for the enriched one and recomputes Void Score v3 (dual: gap 40 + weakness 20 + demand 20 + isolation 10 + digital 10).",
+        "height": 420,
+        "width": 900,
+        "color": 6
+      },
+      "id": "b2c3d4e5-0001-4000-8000-000000000008",
+      "name": "Section 4 Note",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        1700,
+        30
+      ]
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Retail Void Intake Form": {
+      "main": [
+        [
+          {
+            "node": "Normalize Run Config",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Manual Test Trigger": {
+      "main": [
+        [
+          {
+            "node": "Normalize Run Config",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Normalize Run Config": {
+      "main": [
+        [
+          {
+            "node": "Build Dual Query Runs",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Dual Query Runs": {
+      "main": [
+        [
+          {
+            "node": "Run Apify Turbo Google Map Scraper",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Run Apify Turbo Google Map Scraper": {
+      "main": [
+        [
+          {
+            "node": "Spatial Retail-Void & Anchor-Ratio Engine",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Spatial Retail-Void & Anchor-Ratio Engine": {
+      "main": [
+        [
+          {
+            "node": "High-Void Opportunity Gate",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "High-Void Opportunity Gate": {
+      "main": [
+        [
+          {
+            "node": "Build Enrichment Pool",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        []
+      ]
+    },
+    "Build Enrichment Pool": {
+      "main": [
+        [
+          {
+            "node": "Has Websites to Enrich?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Has Websites to Enrich?": {
+      "main": [
+        [
+          {
+            "node": "Run Apify Website Lead Extractor",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Enrichment Join & Recompute v3",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Run Apify Website Lead Extractor": {
+      "main": [
+        [
+          {
+            "node": "Build CRM Contacts",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build CRM Contacts": {
+      "main": [
+        [
+          {
+            "node": "Has CRM Contacts?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Has CRM Contacts?": {
+      "main": [
+        [
+          {
+            "node": "Run Apify CRM Enrichment",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Enrichment Join & Recompute v3",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Run Apify CRM Enrichment": {
+      "main": [
+        [
+          {
+            "node": "Enrichment Join & Recompute v3",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Enrichment Join & Recompute v3": {
+      "main": [
+        [
+          {
+            "node": "Build Executive Markdown Report",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Export Void Report CSV",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "versionId": "e5c40643-0001-4000-8000-000000000001",
+  "meta": {
+    "templateCredsSetupCompleted": false
+  },
+  "tags": [
+    {
+      "name": "alien-space"
+    },
+    {
+      "name": "apify"
+    },
+    {
+      "name": "site-selection"
+    }
+  ]
+}
