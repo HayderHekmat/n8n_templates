@@ -165,7 +165,7 @@
           "value": "solutionssmart/fast-youtube-scraper",
           "mode": "id"
         },
-        "customBody": "={\n  \"startUrls\": [{\n    \"url\": \"{{ $json.youtubeChannelUrl }}\"\n  }],\n  \"maxResults\": {{ $json.maxVideos }},\n  \"includeTranscript\": true,\n  \"detectDeepfakes\": true\n}"
+        "customBody": "={\n  \"startUrls\": [{\n    \"url\": \"{{ $json.youtubeChannelUrl }}\"\n  }],\n  \"maxResults\": {{ $json.maxVideos }},\n  \"detailLevel\": \"deep\",\n  \"downloadTranscripts\": true,\n  \"transcriptLanguage\": \"en\",\n  \"onlySuspicious\": false,\n  \"proxyConfiguration\": {\n    \"useApifyProxy\": true\n  }\n}"
       },
       "id": "sf000002-0005-4000-8000-000000000005",
       "name": "Scrape YouTube Channel History",

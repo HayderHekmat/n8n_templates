@@ -175,7 +175,7 @@
           "value": "solutionssmart/fast-youtube-scraper",
           "mode": "id"
         },
-        "customBody": "={\n  \"searchQueries\": {{ JSON.stringify($json.searchQueriesCsv.split(',').map(s => s.trim()).filter(Boolean)) }},\n  \"maxResults\": {{ $json.maxResults }},\n  \"includeTranscript\": true,\n  \"detectDeepfakes\": true\n}"
+        "customBody": "={\n  \"searchQueries\": {{ JSON.stringify($json.searchQueriesCsv.split(',').map(s => s.trim()).filter(Boolean)) }},\n  \"maxResults\": {{ $json.maxResults }},\n  \"detailLevel\": \"deep\",\n  \"downloadTranscripts\": true,\n  \"transcriptLanguage\": \"en\",\n  \"onlySuspicious\": false,\n  \"proxyConfiguration\": {\n    \"useApifyProxy\": true\n  }\n}"
       },
       "id": "df000001-0005-4000-8000-000000000005",
       "name": "Run Apify Fast YouTube Scraper",
