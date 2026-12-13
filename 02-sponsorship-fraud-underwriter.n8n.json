@@ -1,0 +1,432 @@
+{
+  "name": "Alien-Space: AI-Slop & Sponsorship Fraud Pre-Spend Underwriter (YouTube + Instagram)",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## AI-Slop & Sponsorship Fraud Pre-Spend Underwriter\n\n### How it works\nBefore wiring $2k–$25k for a YouTube/Instagram creator sponsorship, this workflow runs a deterministic **Pre-Spend Integrity Audit** (zero LLM tokens) across both platforms.\n\n1. **Intake:** Accepts a YouTube Channel URL, optional Instagram Handle, Quoted Sponsorship Price (USD), and Recent Videos to Audit via Form Trigger or Manual Test Trigger.\n2. **Dual-Platform Crawl:** Runs **Fast YouTube Scraper & Deepfake Detector** (`solutionssmart/fast-youtube-scraper`) for recent uploads + deepfake scores + transcripts, and **Fast Instagram Scraper** (`solutionssmart/fast-instagram-scraper`) in parallel for cross-platform profile verification.\n3. **Deterministic Underwriting Engine:** Computes AI-slop/synthetic upload ratio (`avgDeepfakeScore`), engagement authenticity (like-to-view & comment-to-view ratios), sponsor saturation density across recent videos, effective CPM (`quotedPrice / (medianViews / 1000)`), and Instagram cross-platform coherence—producing a 0–100 **Creator Trust Score** and `GO / HOLD / REJECT` verdict.\n4. **Delivery:** Routes flagged risks and outputs a Markdown **Pre-Spend Underwriting Memo** + `creator-underwriting-scorecard.csv`.\n\n### Setup\n- **Community Node Required:** Install `@apify/n8n-nodes-apify` in n8n Settings → Community Nodes.\n- **Apify Account & API Token:** Connect your **Apify API** credential to both Apify nodes.\n- **Verify Input Schema:** Confirm `startUrls` / `maxResults` on the YouTube node and `usernames` on the Instagram node match the actor UI.\n- **Test:** Click **Test workflow** or activate the workflow to use the Intake Form.\n\n### Customization\n- Adjust `maxCpmThreshold` or `minTrustScore` inside **Creator Integrity & Fraud Engine** to match your brand's media-buying rules.\n- Connect **Slack**, **HubSpot**, or **Airtable** after **Build Pre-Spend Underwriting Memo** to gate sponsorship approvals.",
+        "height": 600,
+        "width": 460
+      },
+      "id": "sf000002-0001-4000-8000-000000000001",
+      "name": "Overview Sticky Note",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -560,
+        -20
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## 1. Creator Deal Intake\nSubmit a creator's YouTube channel, optional Instagram handle, and quoted sponsorship price.",
+        "height": 440,
+        "width": 440,
+        "color": 7
+      },
+      "id": "sf000002-0001-4000-8000-000000000011",
+      "name": "Section 1 Note",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -70,
+        30
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## 2. Dual-Platform Crawl (YouTube + Instagram)\nPulls recent YouTube uploads with deepfake scoring and Instagram profile metrics in parallel, then merges.",
+        "height": 440,
+        "width": 520,
+        "color": 5
+      },
+      "id": "sf000002-0001-4000-8000-000000000012",
+      "name": "Section 2 Note",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        400,
+        30
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## 3. Deterministic Fraud Scoring & GO/HOLD/REJECT\nComputes AI-slop ratio, engagement authenticity, sponsor saturation, effective CPM, and exports Memo + CSV.",
+        "height": 440,
+        "width": 780,
+        "color": 4
+      },
+      "id": "sf000002-0001-4000-8000-000000000013",
+      "name": "Section 3 Note",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        950,
+        30
+      ]
+    },
+    {
+      "parameters": {
+        "formTitle": "Creator Sponsorship Fraud Underwriter",
+        "formDescription": "Audit a YouTube + Instagram creator for AI-slop content, bought views, and sponsor saturation before signing a deal.",
+        "formFields": {
+          "values": [
+            {
+              "fieldLabel": "YouTube Channel URL",
+              "placeholder": "https://www.youtube.com/@mkbhd",
+              "requiredField": true
+            },
+            {
+              "fieldLabel": "Instagram Username (without @)",
+              "placeholder": "mkbhd"
+            },
+            {
+              "fieldLabel": "Quoted Sponsorship Price (USD)",
+              "fieldType": "number",
+              "placeholder": "5000",
+              "requiredField": true
+            },
+            {
+              "fieldLabel": "Recent Videos to Audit",
+              "fieldType": "number",
+              "placeholder": "10"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "sf000002-0002-4000-8000-000000000002",
+      "name": "Creator Deal Intake Form",
+      "type": "n8n-nodes-base.formTrigger",
+      "typeVersion": 2.2,
+      "position": [
+        -40,
+        130
+      ],
+      "webhookId": "sponsorship-fraud-underwriter"
+    },
+    {
+      "parameters": {},
+      "id": "sf000002-0003-4000-8000-000000000003",
+      "name": "Manual Test Trigger",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        -40,
+        320
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "cfg-1",
+              "name": "youtubeChannelUrl",
+              "value": "={{ $json['YouTube Channel URL'] || 'https://www.youtube.com/@mkbhd' }}",
+              "type": "string"
+            },
+            {
+              "id": "cfg-2",
+              "name": "instagramUsername",
+              "value": "={{ String($json['Instagram Username (without @)'] || 'mkbhd').replace(/^@/, '').trim() }}",
+              "type": "string"
+            },
+            {
+              "id": "cfg-3",
+              "name": "quotedPriceUsd",
+              "value": "={{ Number($json['Quoted Sponsorship Price (USD)']) || 5000 }}",
+              "type": "number"
+            },
+            {
+              "id": "cfg-4",
+              "name": "maxVideos",
+              "value": "={{ Number($json['Recent Videos to Audit']) || 10 }}",
+              "type": "number"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "sf000002-0004-4000-8000-000000000004",
+      "name": "Normalize Deal Config",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        210,
+        230
+      ]
+    },
+    {
+      "parameters": {
+        "resource": "Actors",
+        "operation": "Run actor and get dataset",
+        "actorId": {
+          "__rl": true,
+          "value": "solutionssmart/fast-youtube-scraper",
+          "mode": "id"
+        },
+        "customBody": "={\n  \"startUrls\": [{\n    \"url\": \"{{ $json.youtubeChannelUrl }}\"\n  }],\n  \"maxResults\": {{ $json.maxVideos }},\n  \"includeTranscript\": true,\n  \"detectDeepfakes\": true\n}"
+      },
+      "id": "sf000002-0005-4000-8000-000000000005",
+      "name": "Scrape YouTube Channel History",
+      "type": "@apify/n8n-nodes-apify.apify",
+      "typeVersion": 1,
+      "position": [
+        460,
+        130
+      ],
+      "credentials": {
+        "apifyApi": {
+          "id": "",
+          "name": "Apify account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "resource": "Actors",
+        "operation": "Run actor and get dataset",
+        "actorId": {
+          "__rl": true,
+          "value": "solutionssmart/fast-instagram-scraper",
+          "mode": "id"
+        },
+        "customBody": "={\n  \"directUrls\": [\n    \"https://www.instagram.com/{{ $json.instagramUsername }}/\"\n  ],\n  \"resultsType\": \"posts\",\n  \"resultsLimit\": 6,\n  \"addParentData\": true,\n  \"addProfileStatistics\": true,\n  \"addRelatedProfiles\": false,\n  \"enrichPosts\": false,\n  \"extractContacts\": false,\n  \"includeNestedComments\": false,\n  \"includeTopPosts\": false,\n  \"isNewestComments\": false,\n  \"skipPinnedPosts\": false,\n  \"probe\": false,\n  \"proxyConfiguration\": {\n    \"useApifyProxy\": true,\n    \"apifyProxyGroups\": [\n      \"RESIDENTIAL\"\n    ]\n  },\n  \"maxConcurrency\": 4\n}"
+      },
+      "id": "sf000002-0006-4000-8000-000000000006",
+      "name": "Scrape Instagram Profile",
+      "type": "@apify/n8n-nodes-apify.apify",
+      "typeVersion": 1,
+      "position": [
+        460,
+        320
+      ],
+      "credentials": {
+        "apifyApi": {
+          "id": "",
+          "name": "Apify account"
+        }
+      }
+    },
+    {
+      "parameters": {},
+      "id": "sf000002-0007-4000-8000-000000000007",
+      "name": "Merge Platform Datasets",
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3,
+      "position": [
+        730,
+        230
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Deterministic Creator Sponsorship Fraud & AI-Slop Underwriting Engine (Zero LLM Cost)\nconst cfg = $('Normalize Deal Config').first().json;\nconst quotedPriceUsd = Number(cfg.quotedPriceUsd || 5000);\n\nconst ytRaw = $('Scrape YouTube Channel History').all().map(i => i.json);\nlet igRaw = [];\ntry {\n  igRaw = $('Scrape Instagram Profile').all().map(i => i.json);\n} catch (e) {\n  igRaw = [];\n}\n\nconst median = (arr) => {\n  if (!arr.length) return 0;\n  const s = [...arr].sort((a, b) => a - b);\n  const mid = Math.floor(s.length / 2);\n  return s.length % 2 ? s[mid] : (s[mid - 1] + s[mid]) / 2;\n};\n\nconst SPONSOR_RE = /\\b(sponsored\\s+by|today'?s\\s+sponsor|thanks\\s+to\\s+.{2,30}\\s+for\\s+sponsoring|use\\s+(my\\s+)?code|link\\s+in\\s+(the\\s+)?description|#ad|#sponsored)\\b/i;\n\n// Deduplicate YouTube videos\nconst seen = new Set();\nconst videos = [];\nfor (const v of ytRaw) {\n  const id = String(v.videoId ?? v.video_id ?? v.id ?? v.url ?? '').trim();\n  if (!id || seen.has(id)) continue;\n  seen.add(id);\n\n  const views = Number(v.viewCount ?? v.view_count ?? v.views ?? 0) || 0;\n  const likes = Number(v.likeCount ?? v.like_count ?? v.likes ?? 0) || 0;\n  const comments = Number(v.commentCount ?? v.comment_count ?? v.comments ?? 0) || 0;\n  const deepfakeScore = Number(v.deepfakeScore ?? v.deepfake_score ?? v.syntheticScore ?? v.deepfake?.score ?? 0) || 0;\n  const transcriptText = Array.isArray(v.transcript)\n    ? v.transcript.map(s => s.text || '').join(' ')\n    : String(v.transcript ?? '');\n  const desc = String(v.description ?? '');\n  const hasSponsor = SPONSOR_RE.test(`${desc}\\n${transcriptText}`);\n\n  videos.push({ id, title: v.title || '', views, likes, comments, deepfakeScore, hasSponsor });\n}\n\nconst videoCount = videos.length;\nconst viewsList = videos.map(v => v.views).filter(n => n > 0);\nconst medianViews = Math.round(median(viewsList));\nconst avgDeepfakeScore = videoCount\n  ? Number((videos.reduce((s, v) => s + v.deepfakeScore, 0) / videoCount).toFixed(1))\n  : 0;\nconst maxDeepfakeScore = videoCount ? Math.max(...videos.map(v => v.deepfakeScore)) : 0;\nconst aiSlopCount = videos.filter(v => v.deepfakeScore >= 60).length;\nconst aiSlopPct = videoCount ? Math.round((aiSlopCount / videoCount) * 100) : 0;\n\nconst likeRatios = videos.filter(v => v.views >= 500).map(v => (v.likes / v.views) * 100);\nconst commentRatios = videos.filter(v => v.views >= 500).map(v => (v.comments / v.views) * 100);\nconst medianLikeRatePct = Number(median(likeRatios).toFixed(2));\nconst medianCommentRatePct = Number(median(commentRatios).toFixed(3));\n\nconst sponsoredVideos = videos.filter(v => v.hasSponsor).length;\nconst sponsorSaturationPct = videoCount ? Math.round((sponsoredVideos / videoCount) * 100) : 0;\nconst effectiveCpmUsd = medianViews > 0 ? Number((quotedPriceUsd / (medianViews / 1000)).toFixed(2)) : null;\n\n// Instagram cross-platform profile check (supports top-level profile or post-embedded owner/profileStatistics)\nconst igProfile = igRaw[0] || null;\nconst igOwner = igProfile?.owner ?? igProfile?.profile ?? igProfile?.profileStatistics ?? igProfile;\nconst igFollowers = Number(\n  igOwner?.followersCount ?? igOwner?.followers ?? igOwner?.follower_count ?? igProfile?.followersCount ?? igProfile?.followers ?? 0\n) || 0;\nconst igVerified = Boolean(\n  igOwner?.verified ?? igOwner?.is_verified ?? igOwner?.isVerified ?? igProfile?.verified ?? false\n);\nconst igHandleFound = igOwner?.username ?? igProfile?.ownerUsername ?? igProfile?.username ?? '';\nconst igCrossPlatformPresent = Boolean(igProfile && (igFollowers > 0 || igHandleFound));\n\n// Deterministic 0-100 Creator Trust Score (Start at 100, deduct verifiable red flags)\nlet trustScore = 100;\nconst redFlags = [];\n\nif (avgDeepfakeScore >= 50 || aiSlopPct >= 30) {\n  trustScore -= 35;\n  redFlags.push(`High AI-slop/synthetic risk (avgDeepfakeScore=${avgDeepfakeScore}, ${aiSlopPct}% flagged)`);\n} else if (avgDeepfakeScore >= 25) {\n  trustScore -= 15;\n  redFlags.push(`Moderate synthetic-content score (${avgDeepfakeScore})`);\n}\n\nif (medianViews >= 5000 && medianLikeRatePct < 1.2) {\n  trustScore -= 25;\n  redFlags.push(`Suspiciously low like-to-view ratio (${medianLikeRatePct}% on ${medianViews} median views — possible bought views)`);\n}\nif (medianViews >= 5000 && medianCommentRatePct < 0.05) {\n  trustScore -= 15;\n  redFlags.push(`Near-zero comment ratio (${medianCommentRatePct}% — weak organic community)`);\n}\nif (sponsorSaturationPct >= 70) {\n  trustScore -= 15;\n  redFlags.push(`Heavy sponsor saturation (${sponsorSaturationPct}% of recent videos contain ads)`);\n}\nif (effectiveCpmUsd !== null && effectiveCpmUsd > 75) {\n  trustScore -= 15;\n  redFlags.push(`Overpriced effective CPM ($${effectiveCpmUsd} vs $30-$60 SaaS benchmark)`);\n}\nif (!igCrossPlatformPresent && cfg.instagramUsername) {\n  trustScore -= 5;\n  redFlags.push(`Instagram handle @${cfg.instagramUsername} not verified/found`);\n}\n\ntrustScore = Math.max(0, Math.min(100, trustScore));\nconst decision = trustScore >= 75 ? 'GO' : trustScore >= 50 ? 'HOLD' : 'REJECT';\n\nreturn [{\n  json: {\n    youtubeChannelUrl: cfg.youtubeChannelUrl,\n    instagramUsername: cfg.instagramUsername,\n    quotedPriceUsd,\n    decision,\n    trustScore,\n    effectiveCpmUsd,\n    medianViews,\n    avgDeepfakeScore,\n    maxDeepfakeScore,\n    aiSlopPct,\n    medianLikeRatePct,\n    medianCommentRatePct,\n    sponsorSaturationPct,\n    igCrossPlatformPresent,\n    igFollowers,\n    igVerified,\n    redFlagCount: redFlags.length,\n    redFlags: redFlags.join(' | ') || 'None',\n    auditCounts: {\n      ytRawCount: ytRaw.length,\n      ytDedupedCount: videoCount,\n      igRecordsCount: igRaw.length\n    }\n  }\n}];"
+      },
+      "id": "sf000002-0008-4000-8000-000000000008",
+      "name": "Creator Integrity & Fraud Engine",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1000,
+        230
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "cond-go",
+              "leftValue": "={{ $json.decision }}",
+              "rightValue": "GO",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "sf000002-0009-4000-8000-000000000009",
+      "name": "GO vs HOLD-REJECT Gate",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1240,
+        230
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const r = $input.first().json;\nconst c = r.auditCounts || {};\nconst memo = [\n  `# Pre-Spend Creator Underwriting Memo — **${r.decision}** (Trust Score: ${r.trustScore}/100)`,\n  `**YouTube:** ${r.youtubeChannelUrl} | **Instagram:** @${r.instagramUsername || 'N/A'} | **Quoted Price:** $${r.quotedPriceUsd}`,\n  `**Audit Counts:** YT raw=${c.ytRawCount ?? 0} → deduped=${c.ytDedupedCount ?? 0} | IG records=${c.igRecordsCount ?? 0}`,\n  '',\n  '| Metric | Value |',\n  '| :--- | :--- |',\n  `| Median Views (Recent Uploads) | ${r.medianViews.toLocaleString()} |`,\n  `| Effective CPM | ${r.effectiveCpmUsd !== null ? '$' + r.effectiveCpmUsd : 'N/A'} |`,\n  `| Avg / Max Deepfake Score | ${r.avgDeepfakeScore} / ${r.maxDeepfakeScore} (${r.aiSlopPct}% AI-slop) |`,\n  `| Median Like / Comment Rate | ${r.medianLikeRatePct}% / ${r.medianCommentRatePct}% |`,\n  `| Sponsor Saturation | ${r.sponsorSaturationPct}% of recent videos |`,\n  `| Instagram Followers / Verified | ${r.igFollowers.toLocaleString()} / ${r.igVerified ? 'Yes' : 'No'} |`,\n  '',\n  `### Red Flags (${r.redFlagCount})`,\n  r.redFlags\n].join('\\n');\n\nreturn [{ json: { ...r, underwritingMemoMarkdown: memo } }];"
+      },
+      "id": "sf000002-0010-4000-8000-000000000010",
+      "name": "Build Pre-Spend Underwriting Memo",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1500,
+        130
+      ]
+    },
+    {
+      "parameters": {
+        "options": {
+          "fileName": "creator-underwriting-scorecard.csv"
+        }
+      },
+      "id": "sf000002-0011-4000-8000-000000000014",
+      "name": "Export Underwriting Scorecard CSV",
+      "type": "n8n-nodes-base.convertToFile",
+      "typeVersion": 1.1,
+      "position": [
+        1500,
+        320
+      ]
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Creator Deal Intake Form": {
+      "main": [
+        [
+          {
+            "node": "Normalize Deal Config",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Manual Test Trigger": {
+      "main": [
+        [
+          {
+            "node": "Normalize Deal Config",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Normalize Deal Config": {
+      "main": [
+        [
+          {
+            "node": "Scrape YouTube Channel History",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Scrape Instagram Profile",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Scrape YouTube Channel History": {
+      "main": [
+        [
+          {
+            "node": "Merge Platform Datasets",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Scrape Instagram Profile": {
+      "main": [
+        [
+          {
+            "node": "Merge Platform Datasets",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "Merge Platform Datasets": {
+      "main": [
+        [
+          {
+            "node": "Creator Integrity & Fraud Engine",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Creator Integrity & Fraud Engine": {
+      "main": [
+        [
+          {
+            "node": "GO vs HOLD-REJECT Gate",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "GO vs HOLD-REJECT Gate": {
+      "main": [
+        [
+          {
+            "node": "Build Pre-Spend Underwriting Memo",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Export Underwriting Scorecard CSV",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Build Pre-Spend Underwriting Memo",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Export Underwriting Scorecard CSV",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "versionId": "sf000002-0000-4000-8000-000000000001",
+  "meta": {
+    "templateCredsSetupCompleted": false
+  },
+  "tags": [
+    {
+      "name": "alien-space"
+    },
+    {
+      "name": "apify"
+    },
+    {
+      "name": "influencer-marketing"
+    },
+    {
+      "name": "fraud-detection"
+    }
+  ]
+}
