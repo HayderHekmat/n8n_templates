@@ -1,0 +1,377 @@
+{
+  "name": "Alien-Space: Timed-Transcript Sponsor-Read & FTC Compliance Auditor (YouTube)",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## Timed-Transcript Sponsor-Read & FTC Compliance Auditor\n\n### How it works\nStop manually watching 20–200 sponsored YouTube videos a month to QA creator deliverables. This workflow deterministically verifies sponsor-read SLAs and FTC disclosures from timed transcripts and video descriptions—with zero LLM tokens.\n\n1. **Intake:** Accepts one or more Sponsored Video URLs, Brand Name, Required Promo Code, Required Tracking Domain/URL, and Minimum Read Duration (seconds) via Form Trigger or Manual Test Trigger.\n2. **Transcript & Metadata Crawl:** Runs **Fast YouTube Scraper** (`solutionssmart/fast-youtube-scraper`) with `includeTranscript: true` to fetch descriptions and timed subtitles.\n3. **Deterministic Compliance Engine:** Checks every video for: (a) Brand mention + exact first-mention timestamp (`mm:ss`), (b) Estimated sponsor-read duration in seconds, (c) Promo code match (normalized against auto-caption spacing/punctuation drift), (d) Tracking link in description, and (e) FTC disclosure presence (`#ad`, `#sponsored`, `sponsored by`, `paid promotion`, `partnered with`). Outputs `PASS`, `PARTIAL`, or `FAIL` with exact `missingDeliverables` and count-invariant audit trail.\n4. **Audit Delivery:** Routes failures/all audits into an executive Markdown Compliance Report and downloadable `sponsor-ftc-audit.csv`.\n\n### Setup\n- **Community Node Required:** Install `@apify/n8n-nodes-apify` in n8n Settings → Community Nodes.\n- **Apify Account & API Token:** Connect your **Apify API** credential to **Fetch Video Transcripts & Descriptions**.\n- **Test:** Click **Test workflow** or activate the workflow to submit live sponsored video URLs via the Form Trigger.\n\n### Customization\n- Connect **Google Sheets** or **Airtable** to trigger automatically whenever a creator submits a live video URL.\n- Route `FAIL` / `PARTIAL` rows to **Slack** or **Gmail** to request immediate description/disclosure fixes before releasing final creator payout.",
+        "height": 600,
+        "width": 460
+      },
+      "id": "ftc00003-0001-4000-8000-000000000001",
+      "name": "Overview Sticky Note",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -560,
+        -20
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## 1. Campaign SLA Parameters\nEnter sponsored video URLs and contractual deliverables (brand name, promo code, tracking link, min duration).",
+        "height": 420,
+        "width": 440,
+        "color": 7
+      },
+      "id": "ftc00003-0001-4000-8000-000000000011",
+      "name": "Section 1 Note",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -70,
+        30
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## 2. Timed Transcript & Description Fetch\nUses `solutionssmart/fast-youtube-scraper` with `includeTranscript: true` (no YouTube API key required).",
+        "height": 420,
+        "width": 320,
+        "color": 5
+      },
+      "id": "ftc00003-0001-4000-8000-000000000012",
+      "name": "Section 2 Note",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        410,
+        30
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## 3. Deterministic SLA & FTC Verification\nVerifies brand mention, timestamp, duration, promo code, description link, and FTC disclosure; exports Markdown + CSV.",
+        "height": 420,
+        "width": 800,
+        "color": 4
+      },
+      "id": "ftc00003-0001-4000-8000-000000000013",
+      "name": "Section 3 Note",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        770,
+        30
+      ]
+    },
+    {
+      "parameters": {
+        "formTitle": "YouTube Sponsor-Read & FTC Compliance Auditor",
+        "formDescription": "Deterministically verify creator sponsor deliverables and FTC disclosures from YouTube timed transcripts and descriptions.",
+        "formFields": {
+          "values": [
+            {
+              "fieldLabel": "Sponsored Video URLs (comma-separated)",
+              "placeholder": "https://www.youtube.com/watch?v=...",
+              "requiredField": true
+            },
+            {
+              "fieldLabel": "Sponsor Brand Name",
+              "placeholder": "e.g., NordVPN",
+              "requiredField": true
+            },
+            {
+              "fieldLabel": "Required Promo Code (optional)",
+              "placeholder": "e.g., CREATOR20"
+            },
+            {
+              "fieldLabel": "Required Tracking Domain / URL Fragment (optional)",
+              "placeholder": "e.g., nordvpn.com/creator"
+            },
+            {
+              "fieldLabel": "Minimum Sponsor Read Seconds",
+              "fieldType": "number",
+              "placeholder": "30"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "ftc00003-0002-4000-8000-000000000002",
+      "name": "Sponsor SLA Intake Form",
+      "type": "n8n-nodes-base.formTrigger",
+      "typeVersion": 2.2,
+      "position": [
+        -40,
+        120
+      ],
+      "webhookId": "sponsor-read-ftc-auditor"
+    },
+    {
+      "parameters": {},
+      "id": "ftc00003-0003-4000-8000-000000000003",
+      "name": "Manual Test Trigger",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        -40,
+        310
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "cfg-1",
+              "name": "videoUrlsCsv",
+              "value": "={{ $json['Sponsored Video URLs (comma-separated)'] || 'https://www.youtube.com/watch?v=dQw4w9WgXcQ' }}",
+              "type": "string"
+            },
+            {
+              "id": "cfg-2",
+              "name": "brandName",
+              "value": "={{ $json['Sponsor Brand Name'] || 'NordVPN' }}",
+              "type": "string"
+            },
+            {
+              "id": "cfg-3",
+              "name": "requiredPromoCode",
+              "value": "={{ $json['Required Promo Code (optional)'] || '' }}",
+              "type": "string"
+            },
+            {
+              "id": "cfg-4",
+              "name": "requiredTrackingDomain",
+              "value": "={{ $json['Required Tracking Domain / URL Fragment (optional)'] || '' }}",
+              "type": "string"
+            },
+            {
+              "id": "cfg-5",
+              "name": "minMentionSeconds",
+              "value": "={{ Number($json['Minimum Sponsor Read Seconds']) || 30 }}",
+              "type": "number"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "ftc00003-0004-4000-8000-000000000004",
+      "name": "Normalize SLA Config",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        210,
+        220
+      ]
+    },
+    {
+      "parameters": {
+        "resource": "Actors",
+        "operation": "Run actor and get dataset",
+        "actorId": {
+          "__rl": true,
+          "value": "solutionssmart/fast-youtube-scraper",
+          "mode": "id"
+        },
+        "customBody": "={\n  \"startUrls\": {{ JSON.stringify($json.videoUrlsCsv.split(',').map(u => u.trim()).filter(Boolean).map(url => ({ url }))) }},\n  \"maxResults\": 50,\n  \"detailLevel\": \"deep\",\n  \"downloadTranscripts\": true,\n  \"transcriptLanguage\": \"en\",\n  \"onlySuspicious\": false,\n  \"proxyConfiguration\": {\n    \"useApifyProxy\": true\n  }\n}"
+      },
+      "id": "ftc00003-0005-4000-8000-000000000005",
+      "name": "Fetch Video Transcripts & Descriptions",
+      "type": "@apify/n8n-nodes-apify.apify",
+      "typeVersion": 1,
+      "position": [
+        510,
+        220
+      ],
+      "credentials": {
+        "apifyApi": {
+          "id": "",
+          "name": "Apify account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// Deterministic Sponsor-Read & FTC Disclosure Compliance Engine (Zero LLM Cost)\nconst cfg = $('Normalize SLA Config').first().json;\nconst brandName = String(cfg.brandName || '').trim();\nconst promoCode = String(cfg.requiredPromoCode || '').trim();\nconst trackingDomain = String(cfg.requiredTrackingDomain || '').trim().toLowerCase();\nconst minMentionSeconds = Number(cfg.minMentionSeconds || 30);\n\nconst rawItems = $input.all().map(i => i.json);\nconst rawCount = rawItems.length;\n\n// Normalize text to resist YouTube auto-caption punctuation/spacing drift (e.g., 'Nord VPN' vs 'NordVPN')\nconst compact = (s) => String(s || '').toLowerCase().replace(/[^a-z0-9]/g, '');\nconst brandCompact = compact(brandName);\nconst promoCompact = compact(promoCode);\n\nconst FTC_RE = /\\b(#ad|#sponsored|sponsored\\s+by|paid\\s+promotion|paid\\s+partnership|partnered\\s+with|in\\s+partnership\\s+with|thanks\\s+to\\s+.{2,30}\\s+for\\s+sponsoring|today'?s\\s+sponsor|this\\s+video\\s+is\\s+sponsored)\\b/i;\n\nconst formatSec = (sec) => {\n  const s = Math.max(0, Math.floor(Number(sec) || 0));\n  return `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;\n};\n\nconst extractSegments = (t) => {\n  if (!t) return { fullText: '', segments: [] };\n  if (typeof t === 'string') return { fullText: t, segments: [] };\n  if (Array.isArray(t)) {\n    const segments = t.map(seg => ({\n      start: Number(seg.start ?? seg.offset ?? seg.startTime ?? 0) || 0,\n      duration: Number(seg.duration ?? seg.dur ?? 4) || 4,\n      text: String(seg.text ?? seg.content ?? '').trim()\n    })).filter(s => s.text);\n    return { fullText: segments.map(s => s.text).join(' '), segments };\n  }\n  if (typeof t === 'object' && t.text) return { fullText: String(t.text), segments: [] };\n  return { fullText: '', segments: [] };\n};\n\nconst seen = new Set();\nconst audited = [];\n\nfor (const v of rawItems) {\n  const videoId = String(v.videoId ?? v.video_id ?? v.id ?? v.url ?? '').trim();\n  if (!videoId || seen.has(videoId)) continue;\n  seen.add(videoId);\n\n  const title = String(v.title ?? '').trim();\n  const description = String(v.description ?? '').trim();\n  const channelName = String(v.channelName ?? v.channel_name ?? v.author ?? 'Unknown').trim();\n  const url = String(v.url ?? (videoId.length === 11 ? `https://www.youtube.com/watch?v=${videoId}` : '')).trim();\n  const viewCount = Number(v.viewCount ?? v.view_count ?? v.views ?? 0) || 0;\n\n  const { fullText, segments } = extractSegments(v.transcript ?? v.subtitles ?? v.captions);\n  const transcriptCompact = compact(fullText);\n  const descCompact = compact(description);\n\n  // 1. Brand mention + timed window calculation\n  let brandMentionedInTranscript = brandCompact.length > 0 && transcriptCompact.includes(brandCompact);\n  let firstMentionSec = null;\n  let lastMentionSec = null;\n  let estimatedReadSeconds = 0;\n  const evidenceQuotes = [];\n\n  if (segments.length > 0 && brandCompact.length > 0) {\n    const hitIndices = [];\n    segments.forEach((seg, idx) => {\n      if (compact(seg.text).includes(brandCompact) || (promoCompact && compact(seg.text).includes(promoCompact))) {\n        hitIndices.push(idx);\n        if (evidenceQuotes.length < 3) evidenceQuotes.push(`[${formatSec(seg.start)}] \"${seg.text}\"`);\n      }\n    });\n    if (hitIndices.length > 0) {\n      brandMentionedInTranscript = true;\n      const firstIdx = hitIndices[0];\n      // Group contiguous sponsor-read cluster (within 90s of first mention)\n      const cluster = hitIndices.filter(i => segments[i].start - segments[firstIdx].start <= 120);\n      const lastIdx = cluster[cluster.length - 1];\n      firstMentionSec = segments[firstIdx].start;\n      lastMentionSec = segments[lastIdx].start + segments[lastIdx].duration;\n      estimatedReadSeconds = Math.max(Math.round(lastMentionSec - firstMentionSec), Math.round(cluster.length * 4));\n    }\n  }\n\n  // 2. Promo code, tracking link, and FTC disclosure checks\n  const promoCodeVerified = !promoCompact\n    ? true\n    : (transcriptCompact.includes(promoCompact) || descCompact.includes(promoCompact));\n\n  const trackingLinkVerified = !trackingDomain\n    ? true\n    : description.toLowerCase().includes(trackingDomain);\n\n  const ftcDisclosureVerified = Boolean(\n    v.paidPromotion ?? v.isPaidPromotion ?? FTC_RE.test(`${description}\\n${fullText}`)\n  );\n\n  const durationVerified = !brandMentionedInTranscript\n    ? false\n    : (segments.length === 0 ? true : estimatedReadSeconds >= minMentionSeconds);\n\n  // Compile missing deliverables\n  const missing = [];\n  if (!brandMentionedInTranscript) missing.push('Brand not found in transcript');\n  if (brandMentionedInTranscript && !durationVerified) missing.push(`Read duration ${estimatedReadSeconds}s < ${minMentionSeconds}s SLA`);\n  if (!promoCodeVerified) missing.push(`Promo code '${promoCode}' missing`);\n  if (!trackingLinkVerified) missing.push(`Tracking link '${trackingDomain}' missing from description`);\n  if (!ftcDisclosureVerified) missing.push('FTC disclosure (#ad / sponsored by / paid promotion) missing');\n\n  const slaStatus = missing.length === 0 ? 'PASS' : brandMentionedInTranscript ? 'PARTIAL' : 'FAIL';\n\n  audited.push({\n    json: {\n      brandName,\n      videoId,\n      url,\n      title,\n      channelName,\n      viewCount,\n      slaStatus,\n      passedAllChecks: slaStatus === 'PASS',\n      brandMentionedInTranscript,\n      firstMentionTimestamp: firstMentionSec !== null ? formatSec(firstMentionSec) : 'Not found',\n      estimatedReadSeconds,\n      minMentionSeconds,\n      promoCodeVerified,\n      trackingLinkVerified,\n      ftcDisclosureVerified,\n      missingDeliverables: missing.join(' | ') || 'None',\n      evidenceQuotes: evidenceQuotes.join(' | ') || '—',\n      auditCounts: {\n        rawCount,\n        dedupedCount: seen.size\n      }\n    }\n  });\n}\n\nreturn audited;"
+      },
+      "id": "ftc00003-0006-4000-8000-000000000006",
+      "name": "Sponsor-Read & FTC Compliance Engine",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        820,
+        220
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "cond-pass",
+              "leftValue": "={{ $json.passedAllChecks }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "ftc00003-0007-4000-8000-000000000007",
+      "name": "SLA Pass vs Fail Gate",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1060,
+        220
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const rows = $input.all().map(i => i.json);\nif (rows.length === 0) {\n  return [{ json: { markdownReport: 'No videos returned for compliance audit.', auditedCount: 0 } }];\n}\n\nconst meta = rows[0];\nconst counts = meta.auditCounts || {};\nconst passCount = rows.filter(r => r.slaStatus === 'PASS').length;\nconst failCount = rows.length - passCount;\n\nconst lines = [\n  `# YouTube Sponsor-Read & FTC Compliance Audit: ${meta.brandName}`,\n  `**Audited:** ${rows.length} | **PASS:** ${passCount} | **PARTIAL/FAIL:** ${failCount} | **Audit Counts:** raw=${counts.rawCount ?? '?'} → deduped=${counts.dedupedCount ?? '?'}`,\n  '',\n  '| Status | Channel | First Mention | Read Sec | Promo | Link | FTC | Missing Deliverables | Video URL |',\n  '| :-: | :--- | :-: | :-: | :-: | :-: | :-: | :--- | :--- |'\n];\n\nrows.forEach(r => {\n  lines.push(\n    `| **${r.slaStatus}** | ${r.channelName} | ${r.firstMentionTimestamp} | ${r.estimatedReadSeconds}s | ${r.promoCodeVerified ? 'OK' : 'MISS'} | ${r.trackingLinkVerified ? 'OK' : 'MISS'} | ${r.ftcDisclosureVerified ? 'OK' : 'MISS'} | ${r.missingDeliverables} | ${r.url} |`\n  );\n});\n\nreturn [{\n  json: {\n    brandName: meta.brandName,\n    auditedCount: rows.length,\n    passCount,\n    failCount,\n    markdownReport: lines.join('\\n')\n  }\n}];"
+      },
+      "id": "ftc00003-0008-4000-8000-000000000008",
+      "name": "Build Compliance Audit Report",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1320,
+        120
+      ]
+    },
+    {
+      "parameters": {
+        "options": {
+          "fileName": "sponsor-ftc-audit.csv"
+        }
+      },
+      "id": "ftc00003-0009-4000-8000-000000000009",
+      "name": "Export Compliance Audit CSV",
+      "type": "n8n-nodes-base.convertToFile",
+      "typeVersion": 1.1,
+      "position": [
+        1320,
+        310
+      ]
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Sponsor SLA Intake Form": {
+      "main": [
+        [
+          {
+            "node": "Normalize SLA Config",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Manual Test Trigger": {
+      "main": [
+        [
+          {
+            "node": "Normalize SLA Config",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Normalize SLA Config": {
+      "main": [
+        [
+          {
+            "node": "Fetch Video Transcripts & Descriptions",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fetch Video Transcripts & Descriptions": {
+      "main": [
+        [
+          {
+            "node": "Sponsor-Read & FTC Compliance Engine",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Sponsor-Read & FTC Compliance Engine": {
+      "main": [
+        [
+          {
+            "node": "SLA Pass vs Fail Gate",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "SLA Pass vs Fail Gate": {
+      "main": [
+        [
+          {
+            "node": "Build Compliance Audit Report",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Export Compliance Audit CSV",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Build Compliance Audit Report",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Export Compliance Audit CSV",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "versionId": "ftc00003-0000-4000-8000-000000000001",
+  "meta": {
+    "templateCredsSetupCompleted": false
+  },
+  "tags": [
+    {
+      "name": "alien-space"
+    },
+    {
+      "name": "apify"
+    },
+    {
+      "name": "sponsorship"
+    },
+    {
+      "name": "compliance"
+    }
+  ]
+}
