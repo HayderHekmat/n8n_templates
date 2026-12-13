@@ -1,0 +1,490 @@
+{
+	"name": "Brand drift alert",
+	"nodes": [
+		{
+			"id": "d6c102aa-7f1c-4910-bf44-a76873e60dcb",
+			"name": "Overview",
+			"type": "n8n-nodes-base.stickyNote",
+			"position": [
+				-760,
+				-420
+			],
+			"parameters": {
+				"content": "## Brand drift alert\n\n### How it works\nFor brand managers and franchise head offices that look after several partner or regional websites. Once a day the workflow sends your list of sites (up to 20) to the Apify actor [solutionssmart/brand-dna](https://apify.com/solutionssmart/brand-dna), which returns the brand name, logo, primary colour, colour palette, heading font and body font of each site. A Code node compares every record with the latest snapshot kept in an n8n Data Table, field by field. You get one Slack message per site that names the changed fields with old and new values. Sites the actor could not read go to a separate notice. The first run only stores the baseline and sends nothing.\n\n### Setup\n1. Install the community package `@apify/n8n-nodes-apify` from Settings > Community nodes (a verified node, also available on n8n Cloud; [install guide](https://docs.apify.com/platform/integrations/n8n)). The parameters were written from the package source (registry version 0.9.1 at the time). Add your Apify credential to **Run Brand DNA**.\n2. Create a Data Table named `brand_snapshots` with the text columns `startUrl`, `capturedAt`, `brandName`, `logoUrl`, `primaryColor`, `colorPalette`, `headingFont`, `bodyFont`.\n3. Add a Slack credential to both Slack nodes.\n4. Edit **Config**: your site URLs, the Slack channel and the spend cap.\n\n### Customization\nList noisy fields in `ignoreFields`, change the schedule, or replace Slack with email. Watch only your own or partner sites. Values are heuristic extractions, so confirm a change on the site before acting.",
+				"width": 640,
+				"height": 760
+			},
+			"typeVersion": 1
+		},
+		{
+			"id": "b26ec8f3-d869-4d37-bbe2-f449c7c76290",
+			"name": "Section: settings",
+			"type": "n8n-nodes-base.stickyNote",
+			"position": [
+				-60,
+				-140
+			],
+			"parameters": {
+				"content": "## Schedule and settings\nRuns once a day. All values you need to edit are in Config.",
+				"width": 480,
+				"height": 320,
+				"color": 7
+			},
+			"typeVersion": 1
+		},
+		{
+			"id": "2398f185-6197-4b39-89a2-f81cfcd42a72",
+			"name": "Section: extract",
+			"type": "n8n-nodes-base.stickyNote",
+			"position": [
+				440,
+				-140
+			],
+			"parameters": {
+				"content": "## Extract and load\nReads the brand identity of every site in one actor run, then loads the stored snapshots.",
+				"width": 480,
+				"height": 320,
+				"color": 7
+			},
+			"typeVersion": 1
+		},
+		{
+			"id": "89d5bb6d-14cd-4b94-808a-ba6653b25944",
+			"name": "Section: compare",
+			"type": "n8n-nodes-base.stickyNote",
+			"position": [
+				940,
+				-140
+			],
+			"parameters": {
+				"content": "## Compare and route\nFinds the fields that differ from the latest snapshot and sorts the results into alerts, error notices and rows to store.",
+				"width": 480,
+				"height": 320,
+				"color": 7
+			},
+			"typeVersion": 1
+		},
+		{
+			"id": "98ff86da-ac6b-4bc4-a207-1e4321fcf498",
+			"name": "Section: notify",
+			"type": "n8n-nodes-base.stickyNote",
+			"position": [
+				1440,
+				-360
+			],
+			"parameters": {
+				"content": "## Tell the owner\nOne message per changed site, and a separate notice for sites that could not be read.",
+				"width": 520,
+				"height": 500,
+				"color": 7
+			},
+			"typeVersion": 1
+		},
+		{
+			"id": "d0f78a22-55ec-47af-9378-640b141e9806",
+			"name": "Section: store",
+			"type": "n8n-nodes-base.stickyNote",
+			"position": [
+				1440,
+				160
+			],
+			"parameters": {
+				"content": "## Store snapshot\nAdds a row for each new or changed site. Unchanged sites add nothing.",
+				"width": 520,
+				"height": 300,
+				"color": 7
+			},
+			"typeVersion": 1
+		},
+		{
+			"id": "6ad90fb5-2ef4-44a7-b340-ad51403a99a8",
+			"name": "Daily 06:00",
+			"type": "n8n-nodes-base.scheduleTrigger",
+			"position": [
+				0,
+				0
+			],
+			"parameters": {
+				"rule": {
+					"interval": [
+						{
+							"triggerAtHour": 6
+						}
+					]
+				}
+			},
+			"typeVersion": 1.2
+		},
+		{
+			"id": "80b41240-81ca-4508-b52b-40750ba3dec6",
+			"name": "Config",
+			"type": "n8n-nodes-base.set",
+			"position": [
+				240,
+				0
+			],
+			"parameters": {
+				"options": {},
+				"assignments": {
+					"assignments": [
+						{
+							"id": "f880f72f-7583-4519-a428-5494f2dfc5ef",
+							"name": "siteUrls",
+							"type": "string",
+							"value": "https://example.com\nhttps://example.org\nhttps://example.net"
+						},
+						{
+							"id": "597f4f00-1f7f-4ee8-b726-46e706f1ad64",
+							"name": "slackChannel",
+							"type": "string",
+							"value": "#your-alerts-channel"
+						},
+						{
+							"id": "4f562cfe-3cc4-41fe-9bd1-20590d9485ae",
+							"name": "maxChargeUsd",
+							"type": "string",
+							"value": "0.10"
+						},
+						{
+							"id": "fa214335-3298-4270-a894-6961613140ce",
+							"name": "ignoreFields",
+							"type": "string",
+							"value": ""
+						}
+					]
+				}
+			},
+			"typeVersion": 3.4
+		},
+		{
+			"id": "8e656846-90ea-4d7c-affe-f2d0c137be6c",
+			"name": "Run Brand DNA",
+			"type": "@apify/n8n-nodes-apify.apify",
+			"position": [
+				500,
+				0
+			],
+			"parameters": {
+				"memory": 512,
+				"actorId": {
+					"__rl": true,
+					"mode": "id",
+					"value": "fbXMQhdI6iGELtMK5",
+					"cachedResultUrl": "https://console.apify.com/actors/fbXMQhdI6iGELtMK5/input",
+					"cachedResultName": "Brand DNA (solutionssmart/brand-dna)"
+				},
+				"resource": "Actors",
+				"operation": "Run actor and get dataset",
+				"customBody": "={{ JSON.stringify({ startUrls: [...new Set(String($json.siteUrls).split(/[\\s,]+/).map((u) => u.trim()).filter(Boolean))].slice(0, 20), mode: 'fast', output: { brandKit: true, templates: false }, outputDiff: false, forceRefresh: true, includeContacts: false, respectRobotsTxt: true }) }}",
+				"actorInputMode": "json",
+				"authentication": "apifyApi",
+				"maxTotalChargeUsd": "={{ Number($json.maxChargeUsd) || 0.10 }}"
+			},
+			"typeVersion": 2
+		},
+		{
+			"id": "76b931a2-ab0a-4467-8c00-93a6ceab7275",
+			"name": "Load snapshots",
+			"type": "n8n-nodes-base.dataTable",
+			"position": [
+				740,
+				0
+			],
+			"parameters": {
+				"resource": "row",
+				"operation": "get",
+				"returnAll": true,
+				"dataTableId": {
+					"__rl": true,
+					"mode": "name",
+					"value": "brand_snapshots"
+				}
+			},
+			"executeOnce": true,
+			"typeVersion": 1.1,
+			"alwaysOutputData": true
+		},
+		{
+			"id": "085f9bf5-e31e-462a-a248-636dbc8523e1",
+			"name": "Compare with snapshot",
+			"type": "n8n-nodes-base.code",
+			"position": [
+				1000,
+				0
+			],
+			"parameters": {
+				"mode": "runOnceForAllItems",
+				"jsCode": "// Compares each extracted brand record with the latest stored snapshot of the same site.\nconst cfg = $('Config').first().json;\nconst FIELDS = ['brandName', 'logoUrl', 'primaryColor', 'colorPalette', 'headingFont', 'bodyFont'];\nconst ignored = String(cfg.ignoreFields || '').split(',').map((s) => s.trim()).filter(Boolean);\nconst watched = FIELDS.filter((f) => !ignored.includes(f));\n\nconst text = (v) => (v === null || v === undefined ? '' : String(v).trim());\n// Both sides go through the same normaliser, so a value read back from the table never differs from itself.\nconst norm = {\n  brandName: text,\n  headingFont: text,\n  bodyFont: text,\n  primaryColor: (v) => text(v).toLowerCase(),\n  // Query string and fragment are dropped so cache-busting suffixes do not alert.\n  // Limit: a logo swapped only through its query string is not seen.\n  logoUrl: (v) => text(v).split(/[?#]/)[0],\n  // Compared as a set: lower case, no duplicates, sorted.\n  colorPalette: (v) => [...new Set((Array.isArray(v) ? v : text(v).split(',')).map((c) => text(c).toLowerCase()).filter(Boolean))].sort().join(', '),\n};\n\n// Latest stored row per site. An empty table arrives as one empty item and is skipped.\nconst latest = {};\nfor (const { json: row } of $input.all()) {\n  const key = text(row.startUrl);\n  if (!key) continue;\n  if (!latest[key] || text(row.capturedAt) >= text(latest[key].capturedAt)) latest[key] = row;\n}\n\nconst now = new Date().toISOString();\nconst show = (v) => (v === '' ? '(empty)' : v);\nconst items = [];\n\nfor (const { json: item } of $('Run Brand DNA').all()) {\n  const url = text(item.startUrl);\n\n  if (item.type === 'error') {\n    const reason = [text(item.code), text(item.error) || text(item.message)].filter(Boolean).join(': ') || 'no reason given';\n    items.push({ json: { route: 'error', startUrl: url, text: 'Brand drift check: no brand record for ' + (url || 'one site') + ' in this run.\\nReason reported by the actor: ' + reason + '\\nThe stored snapshot was left as it is.' } });\n    continue;\n  }\n  if (item.type !== 'brandDNA' || !url) continue;\n\n  const current = {};\n  for (const f of FIELDS) current[f] = norm[f](item[f]);\n\n  const previous = latest[url];\n  const changes = previous\n    ? watched.map((f) => ({ field: f, oldValue: norm[f](previous[f]), newValue: current[f] })).filter((c) => c.oldValue !== c.newValue)\n    : [];\n  if (previous && changes.length === 0) continue;\n\n  // New site (baseline) or changed site: store a new snapshot row.\n  items.push({ json: { route: 'snapshot', row: { startUrl: url, capturedAt: now, ...current } } });\n\n  if (changes.length > 0) {\n    const lines = changes.map((c) => '- ' + c.field + ': ' + show(c.oldValue) + ' -> ' + show(c.newValue));\n    items.push({ json: {\n      route: 'change',\n      startUrl: url,\n      changedFields: changes.map((c) => c.field).join(', '),\n      text: 'Brand drift check: ' + changes.length + ' field(s) differ from the stored snapshot for ' + url + '\\n' + lines.join('\\n') + '\\nPrevious snapshot: ' + (text(previous.capturedAt) || 'unknown date') + '. Values are as extracted by the Brand DNA actor; please check the site before acting.',\n    } });\n  }\n}\n\nreturn items;"
+			},
+			"typeVersion": 2
+		},
+		{
+			"id": "03be7848-2f8c-44a5-9610-66df4d82d5f4",
+			"name": "Route by result",
+			"type": "n8n-nodes-base.switch",
+			"position": [
+				1240,
+				0
+			],
+			"parameters": {
+				"rules": {
+					"values": [
+						{
+							"outputKey": "change",
+							"conditions": {
+								"options": {
+									"version": 3,
+									"leftValue": "",
+									"caseSensitive": true,
+									"typeValidation": "strict"
+								},
+								"combinator": "and",
+								"conditions": [
+									{
+										"operator": {
+											"type": "string",
+											"operation": "equals"
+										},
+										"leftValue": "={{ $json.route }}",
+										"rightValue": "change"
+									}
+								]
+							},
+							"renameOutput": true
+						},
+						{
+							"outputKey": "error",
+							"conditions": {
+								"options": {
+									"version": 3,
+									"leftValue": "",
+									"caseSensitive": true,
+									"typeValidation": "strict"
+								},
+								"combinator": "and",
+								"conditions": [
+									{
+										"operator": {
+											"type": "string",
+											"operation": "equals"
+										},
+										"leftValue": "={{ $json.route }}",
+										"rightValue": "error"
+									}
+								]
+							},
+							"renameOutput": true
+						},
+						{
+							"outputKey": "snapshot",
+							"conditions": {
+								"options": {
+									"version": 3,
+									"leftValue": "",
+									"caseSensitive": true,
+									"typeValidation": "strict"
+								},
+								"combinator": "and",
+								"conditions": [
+									{
+										"operator": {
+											"type": "string",
+											"operation": "equals"
+										},
+										"leftValue": "={{ $json.route }}",
+										"rightValue": "snapshot"
+									}
+								]
+							},
+							"renameOutput": true
+						}
+					]
+				},
+				"options": {}
+			},
+			"typeVersion": 3.4
+		},
+		{
+			"id": "618836f5-c4f0-43d5-84dc-34a2b323d1bf",
+			"name": "Post drift alert",
+			"type": "n8n-nodes-base.slack",
+			"position": [
+				1620,
+				-200
+			],
+			"parameters": {
+				"text": "={{ $json.text }}",
+				"select": "channel",
+				"resource": "message",
+				"channelId": {
+					"__rl": true,
+					"mode": "name",
+					"value": "={{ $('Config').first().json.slackChannel }}"
+				},
+				"operation": "post",
+				"otherOptions": {}
+			},
+			"typeVersion": 2.2
+		},
+		{
+			"id": "06bd247d-abf4-4a9e-826d-d158a499ebc0",
+			"name": "Post error notice",
+			"type": "n8n-nodes-base.slack",
+			"position": [
+				1620,
+				-20
+			],
+			"parameters": {
+				"text": "={{ $json.text }}",
+				"select": "channel",
+				"resource": "message",
+				"channelId": {
+					"__rl": true,
+					"mode": "name",
+					"value": "={{ $('Config').first().json.slackChannel }}"
+				},
+				"operation": "post",
+				"otherOptions": {}
+			},
+			"typeVersion": 2.2
+		},
+		{
+			"id": "6ad9a0af-3860-403c-8ae0-27b90896272d",
+			"name": "Build snapshot rows",
+			"type": "n8n-nodes-base.code",
+			"position": [
+				1500,
+				280
+			],
+			"parameters": {
+				"mode": "runOnceForAllItems",
+				"jsCode": "// Keep only the table columns so the insert can map them automatically.\nreturn $input.all().map((item) => ({ json: item.json.row }));"
+			},
+			"typeVersion": 2
+		},
+		{
+			"id": "8ef45fb9-564d-4ced-ae91-9c774a550775",
+			"name": "Save snapshot",
+			"type": "n8n-nodes-base.dataTable",
+			"position": [
+				1760,
+				280
+			],
+			"parameters": {
+				"columns": {
+					"value": {},
+					"schema": [],
+					"mappingMode": "autoMapInputData",
+					"matchingColumns": [],
+					"attemptToConvertTypes": false,
+					"convertFieldsToString": false
+				},
+				"options": {},
+				"resource": "row",
+				"operation": "insert",
+				"dataTableId": {
+					"__rl": true,
+					"mode": "name",
+					"value": "brand_snapshots"
+				}
+			},
+			"typeVersion": 1.1
+		}
+	],
+	"connections": {
+		"Daily 06:00": {
+			"main": [
+				[
+					{
+						"node": "Config",
+						"type": "main",
+						"index": 0
+					}
+				]
+			]
+		},
+		"Config": {
+			"main": [
+				[
+					{
+						"node": "Run Brand DNA",
+						"type": "main",
+						"index": 0
+					}
+				]
+			]
+		},
+		"Run Brand DNA": {
+			"main": [
+				[
+					{
+						"node": "Load snapshots",
+						"type": "main",
+						"index": 0
+					}
+				]
+			]
+		},
+		"Load snapshots": {
+			"main": [
+				[
+					{
+						"node": "Compare with snapshot",
+						"type": "main",
+						"index": 0
+					}
+				]
+			]
+		},
+		"Compare with snapshot": {
+			"main": [
+				[
+					{
+						"node": "Route by result",
+						"type": "main",
+						"index": 0
+					}
+				]
+			]
+		},
+		"Route by result": {
+			"main": [
+				[
+					{
+						"node": "Post drift alert",
+						"type": "main",
+						"index": 0
+					}
+				],
+				[
+					{
+						"node": "Post error notice",
+						"type": "main",
+						"index": 0
+					}
+				],
+				[
+					{
+						"node": "Build snapshot rows",
+						"type": "main",
+						"index": 0
+					}
+				]
+			]
+		},
+		"Build snapshot rows": {
+			"main": [
+				[
+					{
+						"node": "Save snapshot",
+						"type": "main",
+						"index": 0
+					}
+				]
+			]
+		}
+	},
+	"settings": {
+		"executionOrder": "v1"
+	}
+}
