@@ -1,0 +1,367 @@
+{
+  "name": "Alien-Space: Executive & Brand Deepfake Impersonation Radar (YouTube)",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## Executive & Brand Deepfake Impersonation Radar\n\n### How it works\nThis workflow continuously detects unauthorized YouTube videos, Shorts, and live streams impersonating an executive or brand—combining built-in **0–100 deepfake scoring** with deterministic timed-transcript scam detection (zero LLM tokens).\n\n1. **Intake:** Accepts a Brand/Executive Name, Search Queries, Official Channel IDs (allowlist), and Threat Threshold via Form Trigger or Manual Test Trigger.\n2. **YouTube Crawl:** Runs **Fast YouTube Scraper & Deepfake Detector** (`solutionssmart/fast-youtube-scraper`) with `detectDeepfakes: true` and `includeTranscript: true`.\n3. **Deterministic Threat Engine:** Filters out whitelisted official channels, scans titles/descriptions/transcripts for scam triggers (`giveaway`, `double your`, `send crypto`, `whatsapp`, `telegram`, `guaranteed return`), extracts exact timestamps, and computes a reproducible 0–100 **Threat Score** with count-invariant audit metrics.\n4. **Takedown Packet:** Gates high-risk hits and outputs a ready-to-file Markdown **Takedown Evidence Packet** plus a downloadable `deepfake-takedown-packet.csv`.\n\n### Setup\n- **Community Node Required:** Install `@apify/n8n-nodes-apify` in n8n Settings → Community Nodes.\n- **Apify Account & API Token:** Connect your **Apify API** credential to **Run Apify Fast YouTube Scraper**.\n- **Verify Input Schema:** Confirm the actor's input field names in the Apify node UI (`searchQueries`, `maxResults`, `includeTranscript`, `detectDeepfakes`).\n- **Test:** Click **Test workflow** or activate the workflow to use the Intake Form.\n\n### Customization\n- Replace Manual Test Trigger with a **Schedule Trigger** (e.g., hourly) for 24/7 brand protection.\n- Connect **Slack**, **PagerDuty**, or **Jira** after **Build Takedown Evidence Packet** for instant security alerts.",
+        "height": 580,
+        "width": 460
+      },
+      "id": "df000001-0001-4000-8000-000000000001",
+      "name": "Overview Sticky Note",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -560,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## 1. Brand Target & Allowlist\nDefine the brand/executive to protect, official channel IDs to ignore, and the minimum threat threshold.",
+        "height": 420,
+        "width": 440,
+        "color": 7
+      },
+      "id": "df000001-0001-4000-8000-000000000011",
+      "name": "Section 1 Note",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -70,
+        30
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## 2. YouTube Deepfake & Transcript Crawl\nExecutes `solutionssmart/fast-youtube-scraper` with built-in 0–100 deepfake scoring and timed transcripts.",
+        "height": 420,
+        "width": 320,
+        "color": 5
+      },
+      "id": "df000001-0001-4000-8000-000000000012",
+      "name": "Section 2 Note",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        410,
+        30
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## 3. Deterministic Threat Scoring & Takedown Packet\nWhitelists official channels, scores deepfake + scam-transcript risk (0–100), tracks count invariants, and exports Markdown + CSV evidence.",
+        "height": 420,
+        "width": 800,
+        "color": 3
+      },
+      "id": "df000001-0001-4000-8000-000000000013",
+      "name": "Section 3 Note",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        770,
+        30
+      ]
+    },
+    {
+      "parameters": {
+        "formTitle": "Brand & Executive Deepfake Radar",
+        "formDescription": "Scan YouTube videos, Shorts, and live streams for unauthorized deepfake impersonation and scam campaigns.",
+        "formFields": {
+          "values": [
+            {
+              "fieldLabel": "Brand or Executive Name",
+              "placeholder": "e.g., Acme Corp or Jane Doe CEO",
+              "requiredField": true
+            },
+            {
+              "fieldLabel": "Search Queries (comma-separated)",
+              "placeholder": "e.g., Jane Doe giveaway, Jane Doe live, Acme Corp crypto",
+              "requiredField": true
+            },
+            {
+              "fieldLabel": "Official Whitelisted Channel IDs (comma-separated)",
+              "placeholder": "e.g., UC_official_1, UC_official_2"
+            },
+            {
+              "fieldLabel": "Max Videos Per Scan",
+              "fieldType": "number",
+              "placeholder": "50"
+            },
+            {
+              "fieldLabel": "Minimum Threat Score Alert (0-100)",
+              "fieldType": "number",
+              "placeholder": "55"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "df000001-0002-4000-8000-000000000002",
+      "name": "Brand Protection Intake Form",
+      "type": "n8n-nodes-base.formTrigger",
+      "typeVersion": 2.2,
+      "position": [
+        -40,
+        120
+      ],
+      "webhookId": "deepfake-impersonation-radar"
+    },
+    {
+      "parameters": {},
+      "id": "df000001-0003-4000-8000-000000000003",
+      "name": "Manual Test Trigger",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        -40,
+        310
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "cfg-1",
+              "name": "brandName",
+              "value": "={{ $json['Brand or Executive Name'] || 'Elon Musk' }}",
+              "type": "string"
+            },
+            {
+              "id": "cfg-2",
+              "name": "searchQueriesCsv",
+              "value": "={{ $json['Search Queries (comma-separated)'] || 'Elon Musk giveaway live, Elon Musk crypto announcement' }}",
+              "type": "string"
+            },
+            {
+              "id": "cfg-3",
+              "name": "whitelistedChannelIdsCsv",
+              "value": "={{ $json['Official Whitelisted Channel IDs (comma-separated)'] || '' }}",
+              "type": "string"
+            },
+            {
+              "id": "cfg-4",
+              "name": "maxResults",
+              "value": "={{ Number($json['Max Videos Per Scan']) || 30 }}",
+              "type": "number"
+            },
+            {
+              "id": "cfg-5",
+              "name": "minThreatScore",
+              "value": "={{ Number($json['Minimum Threat Score Alert (0-100)']) || 55 }}",
+              "type": "number"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "df000001-0004-4000-8000-000000000004",
+      "name": "Normalize Run Config",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        210,
+        220
+      ]
+    },
+    {
+      "parameters": {
+        "resource": "Actors",
+        "operation": "Run actor and get dataset",
+        "actorId": {
+          "__rl": true,
+          "value": "solutionssmart/fast-youtube-scraper",
+          "mode": "id"
+        },
+        "customBody": "={\n  \"searchQueries\": {{ JSON.stringify($json.searchQueriesCsv.split(',').map(s => s.trim()).filter(Boolean)) }},\n  \"maxResults\": {{ $json.maxResults }},\n  \"includeTranscript\": true,\n  \"detectDeepfakes\": true\n}"
+      },
+      "id": "df000001-0005-4000-8000-000000000005",
+      "name": "Run Apify Fast YouTube Scraper",
+      "type": "@apify/n8n-nodes-apify.apify",
+      "typeVersion": 1,
+      "position": [
+        510,
+        220
+      ],
+      "credentials": {
+        "apifyApi": {
+          "id": "",
+          "name": "Apify account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// Deterministic Deepfake & Brand Impersonation Threat Engine (Zero LLM Cost)\nconst config = $('Normalize Run Config').first().json;\nconst brandName = String(config.brandName || '').trim();\nconst brandLower = brandName.toLowerCase();\nconst minThreatScore = Number(config.minThreatScore || 55);\nconst allowlist = new Set(\n  String(config.whitelistedChannelIdsCsv || '')\n    .split(',')\n    .map(s => s.trim().toLowerCase())\n    .filter(Boolean)\n);\n\nconst rawItems = $input.all().map(i => i.json);\nconst rawCount = rawItems.length;\n\nconst SCAM_PATTERNS = [\n  { label: 'giveaway_lure', weight: 18, re: /\\b(giveaway|airdrop|free\\s+(btc|eth|crypto|usdt|sol)|claim\\s+now)\\b/i },\n  { label: 'doubling_scam', weight: 22, re: /\\b(double\\s+your|2x\\s+return|send\\s+\\d+|guaranteed\\s+(profit|return|income))\\b/i },\n  { label: 'off_platform_funnel', weight: 15, re: /\\b(whatsapp|telegram|t\\.me\\/|dm\\s+for\\s+invest|qr\\s*code|scan\\s+the\\s+code)\\b/i },\n  { label: 'urgency_impersonation', weight: 12, re: /\\b(urgent\\s+announcement|official\\s+live|breaking\\s+event|limited\\s+time\\s+event)\\b/i }\n];\n\nconst formatSec = (sec) => {\n  const s = Math.max(0, Math.floor(Number(sec) || 0));\n  const m = Math.floor(s / 60);\n  const r = s % 60;\n  return `${String(m).padStart(2, '0')}:${String(r).padStart(2, '0')}`;\n};\n\n// Flatten transcript whether string or array of timed segments\nconst extractTranscript = (t) => {\n  if (!t) return { fullText: '', segments: [] };\n  if (typeof t === 'string') return { fullText: t, segments: [] };\n  if (Array.isArray(t)) {\n    const segments = t.map(seg => ({\n      start: Number(seg.start ?? seg.offset ?? seg.startTime ?? 0) || 0,\n      text: String(seg.text ?? seg.content ?? '').trim()\n    })).filter(s => s.text);\n    return { fullText: segments.map(s => s.text).join(' '), segments };\n  }\n  if (typeof t === 'object' && t.text) return { fullText: String(t.text), segments: [] };\n  return { fullText: '', segments: [] };\n};\n\nconst seen = new Set();\nlet whitelistedSkipped = 0;\nconst scored = [];\n\nfor (const v of rawItems) {\n  const videoId = String(v.videoId ?? v.video_id ?? v.id ?? v.url ?? '').trim();\n  if (!videoId || seen.has(videoId)) continue;\n  seen.add(videoId);\n\n  const channelId = String(v.channelId ?? v.channel_id ?? v.channelUrl ?? '').trim();\n  const channelName = String(v.channelName ?? v.channel_name ?? v.author ?? v.uploader ?? 'Unknown').trim();\n  if (allowlist.has(channelId.toLowerCase()) || allowlist.has(channelName.toLowerCase())) {\n    whitelistedSkipped++;\n    continue;\n  }\n\n  const title = String(v.title ?? '').trim();\n  const description = String(v.description ?? '').trim();\n  const url = String(v.url ?? (videoId.length === 11 ? `https://www.youtube.com/watch?v=${videoId}` : '')).trim();\n  const isLive = Boolean(v.isLive ?? v.is_live ?? v.liveBroadcastContent === 'live');\n  const isShort = Boolean(v.isShort ?? v.is_short ?? url.includes('/shorts/'));\n  const viewCount = Number(v.viewCount ?? v.view_count ?? v.views ?? 0) || 0;\n\n  // Built-in actor deepfake score (0-100) + synthetic disclosure flag\n  const rawDeepfake = Number(\n    v.deepfakeScore ?? v.deepfake_score ?? v.syntheticScore ?? v.deepfake?.score ?? 0\n  ) || 0;\n  const aiDisclosure = Boolean(\n    v.isSynthetic ?? v.alteredOrSyntheticContent ?? v.deepfake?.aiDisclosure ?? false\n  );\n\n  const { fullText, segments } = extractTranscript(v.transcript ?? v.subtitles ?? v.captions);\n  const combinedText = `${title}\\n${description}\\n${fullText}`;\n\n  // Detect scam triggers + timestamped quotes\n  const matchedFlags = [];\n  let scamPts = 0;\n  for (const pat of SCAM_PATTERNS) {\n    if (pat.re.test(combinedText)) {\n      matchedFlags.push(pat.label);\n      scamPts += pat.weight;\n    }\n  }\n  scamPts = Math.min(40, scamPts);\n\n  const evidenceQuotes = [];\n  if (segments.length > 0) {\n    for (const seg of segments) {\n      if (SCAM_PATTERNS.some(p => p.re.test(seg.text))) {\n        evidenceQuotes.push(`[${formatSec(seg.start)}] \"${seg.text}\"`);\n        if (evidenceQuotes.length >= 3) break;\n      }\n    }\n  }\n\n  // Channel-name brand impersonation check (unauthorized channel posing as the brand)\n  const channelImpersonatesBrand = brandLower.length > 2 && channelName.toLowerCase().includes(brandLower);\n  const impersonationPts = channelImpersonatesBrand ? 15 : 0;\n  const liveBonusPts = isLive ? 10 : 0;\n\n  // Composite Threat Score (0-100):\n  // Up to 50 pts from actor deepfakeScore/disclosure + up to 40 pts scam transcript + 15 pts channel impersonation + 10 pts live\n  const deepfakePts = Math.min(50, Math.round((Math.max(rawDeepfake, aiDisclosure ? 70 : 0) / 100) * 50));\n  const threatScore = Math.min(100, deepfakePts + scamPts + impersonationPts + liveBonusPts);\n\n  const severity = threatScore >= 80 ? 'CRITICAL' : threatScore >= 60 ? 'HIGH' : threatScore >= 40 ? 'MEDIUM' : 'LOW';\n  const qualifiesForAlert = threatScore >= minThreatScore;\n\n  scored.push({\n    json: {\n      brandName,\n      videoId,\n      url,\n      title,\n      channelName,\n      channelId,\n      isLive,\n      isShort,\n      viewCount,\n      deepfakeScore: rawDeepfake,\n      aiDisclosure,\n      channelImpersonatesBrand,\n      matchedScamFlags: matchedFlags.join(', '),\n      evidenceQuotes: evidenceQuotes.join(' | '),\n      threatScore,\n      minThreatScore,\n      severity,\n      qualifiesForAlert,\n      auditCounts: {\n        rawCount,\n        dedupedCount: seen.size,\n        whitelistedSkipped\n      }\n    }\n  });\n}\n\nscored.sort((a, b) => b.json.threatScore - a.json.threatScore);\nreturn scored;"
+      },
+      "id": "df000001-0006-4000-8000-000000000006",
+      "name": "Deepfake & Impersonation Threat Engine",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        820,
+        220
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "cond-threat",
+              "leftValue": "={{ $json.qualifiesForAlert }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "df000001-0007-4000-8000-000000000007",
+      "name": "High-Risk Threat Gate",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1060,
+        220
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const rows = $input.all().map(i => i.json);\nif (rows.length === 0) {\n  return [{ json: { markdownReport: 'No unauthorized deepfake or impersonation threats exceeded threshold.', flaggedCount: 0 } }];\n}\n\nconst meta = rows[0];\nconst counts = meta.auditCounts || {};\nconst lines = [\n  `# Brand Deepfake & Impersonation Takedown Packet: ${meta.brandName}`,\n  `**Flagged Threats:** ${rows.length} (Score >= ${meta.minThreatScore}) | **Audit Counts:** raw=${counts.rawCount ?? '?'} → deduped=${counts.dedupedCount ?? '?'} → whitelisted_skipped=${counts.whitelistedSkipped ?? 0}`,\n  '',\n  '| Severity | Threat Score | Deepfake Score | Channel | Format | Views | Scam Flags | Video URL | Timestamped Evidence |',\n  '| :-: | :-: | :-: | :--- | :-: | :-: | :--- | :--- | :--- |'\n];\n\nrows.slice(0, 20).forEach(r => {\n  const fmt = r.isLive ? 'LIVE' : r.isShort ? 'SHORT' : 'VIDEO';\n  lines.push(\n    `| **${r.severity}** | **${r.threatScore}** | ${r.deepfakeScore} | ${r.channelName} | ${fmt} | ${r.viewCount} | ${r.matchedScamFlags || 'deepfake_only'} | ${r.url} | ${r.evidenceQuotes || '—'} |`\n  );\n});\n\nreturn [{\n  json: {\n    brandName: meta.brandName,\n    flaggedCount: rows.length,\n    highestThreatScore: rows[0].threatScore,\n    highestSeverity: rows[0].severity,\n    auditCounts: { ...counts, flaggedCount: rows.length },\n    markdownReport: lines.join('\\n')\n  }\n}];"
+      },
+      "id": "df000001-0008-4000-8000-000000000008",
+      "name": "Build Takedown Evidence Packet",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1320,
+        120
+      ]
+    },
+    {
+      "parameters": {
+        "options": {
+          "fileName": "deepfake-takedown-packet.csv"
+        }
+      },
+      "id": "df000001-0009-4000-8000-000000000009",
+      "name": "Export Takedown Packet CSV",
+      "type": "n8n-nodes-base.convertToFile",
+      "typeVersion": 1.1,
+      "position": [
+        1320,
+        310
+      ]
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Brand Protection Intake Form": {
+      "main": [
+        [
+          {
+            "node": "Normalize Run Config",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Manual Test Trigger": {
+      "main": [
+        [
+          {
+            "node": "Normalize Run Config",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Normalize Run Config": {
+      "main": [
+        [
+          {
+            "node": "Run Apify Fast YouTube Scraper",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Run Apify Fast YouTube Scraper": {
+      "main": [
+        [
+          {
+            "node": "Deepfake & Impersonation Threat Engine",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Deepfake & Impersonation Threat Engine": {
+      "main": [
+        [
+          {
+            "node": "High-Risk Threat Gate",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "High-Risk Threat Gate": {
+      "main": [
+        [
+          {
+            "node": "Build Takedown Evidence Packet",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Export Takedown Packet CSV",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        []
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "versionId": "df000001-0000-4000-8000-000000000001",
+  "meta": {
+    "templateCredsSetupCompleted": false
+  },
+  "tags": [
+    {
+      "name": "alien-space"
+    },
+    {
+      "name": "apify"
+    },
+    {
+      "name": "brand-protection"
+    },
+    {
+      "name": "deepfake"
+    }
+  ]
+}
